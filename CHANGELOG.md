@@ -2,7 +2,7 @@
 
 ## OpaDotNet 2026.2.2
 
-### OpaDotNet.Wasm
+### OpaDotNet.Wasm v3.3.0
 
 * Support net11.0
 * Fix `units.parse` and `units.parse_bytes` returning imprecise results for fractional amounts (e.g.
@@ -24,16 +24,27 @@
   conflicting rule values)
 * Update `YamlDotNet` to 18.1.2 (GHSA-r5w3-c3gf-w53h) and `System.IdentityModel.Tokens.Jwt` to 8.26.0, which brings in
   the fixed `Microsoft.Bcl.Cryptography` 10.0.16 (GHSA-jhxf-6qff-p2jg)
+* Update `JsonSchema.Net` to 9.7.3 and `JsonPatch.Net` to 5.1.1
 
-### OpaDotNet.Extensions.AspNetCore
+### OpaDotNet.Extensions.AspNetCore v3.3.0
 
 * Support net11.0
 * Update `OpaDotNet.Wasm`
 
-### OpaDotNet.Compilation.Interop
+### OpaDotNet.Compilation.Abstractions v2.2.5
+
+* Support net11.0
+
+### OpaDotNet.Compilation.Cli v2.4.2
+
+* Support net11.0
+* Update `OpaDotNet.Compilation.Abstractions`
+
+### OpaDotNet.Compilation.Interop v2.4.2
 
 * Support net11.0
 * Support OPA SDK v1.22.2
+* Update `OpaDotNet.Compilation.Abstractions`
 
 ## OpaDotNet 2026.2.1
 
