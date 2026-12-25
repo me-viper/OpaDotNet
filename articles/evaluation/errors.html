@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+      <title>Error Handling | OpaDotNet 2026.2.2 </title>
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <meta name="title" content="Error Handling | OpaDotNet 2026.2.2 ">
+      
+      
+      <link rel="icon" href="../../favicon.ico">
+      <link rel="stylesheet" href="../../public/docfx.min.css">
+      <link rel="stylesheet" href="../../public/main.css">
+      <meta name="docfx:navrel" content="../../toc.html">
+      <meta name="docfx:tocrel" content="../toc.html">
+      
+      
+      
+      
+      <meta name="docfx:docurl" content="https://github.com/me-viper/OpaDotNet/blob/release/v2026.2.2/docs/articles/evaluation/errors.md/#L1">
+      <meta name="loc:inThisArticle" content="In this article">
+      <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
+      <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
+      <meta name="loc:tocFilter" content="Filter by title">
+      <meta name="loc:nextArticle" content="Next">
+      <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:pagePrev" content="Previous">
+      <meta name="loc:pageNext" content="Next">
+      <meta name="loc:anchor" content="Anchor">
+      <meta name="loc:themeLight" content="Light">
+      <meta name="loc:themeDark" content="Dark">
+      <meta name="loc:themeAuto" content="Auto">
+      <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:changeVersion" content="Change version">
+      <meta name="loc:changeLocale" content="Change locale">
+      <meta name="loc:changeMoniker" content="Change moniker">
+      <meta name="loc:copy" content="Copy">
+      <meta name="loc:downloadPdf" content="Download PDF">
+
+      <script type="module" src="./../../public/docfx.min.js"></script>
+
+      <script>
+        const theme = localStorage.getItem('theme') || 'auto'
+        document.documentElement.setAttribute('data-bs-theme', theme === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme)
+      </script>
+
+  </head>
+
+  <body class="tex2jax_ignore" data-layout="" data-yaml-mime="">
+    <header class="bg-body border-bottom">
+      <nav id="autocollapse" class="navbar navbar-expand-md" role="navigation">
+        <div class="container-xxl flex-nowrap">
+          <a class="navbar-brand" href="../../index.html">
+            <img id="logo" class="svg" src="../../logo.svg" alt="OpaDotNet">
+            OpaDotNet
+          </a>
+          <button class="btn btn-lg d-md-none border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navpanel" aria-controls="navpanel" aria-expanded="false" aria-label="Toggle navigation">
+            <i class="bi bi-three-dots"></i>
+          </button>
+          <div class="collapse navbar-collapse" id="navpanel">
+            <div id="navbar">
+            </div>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <main class="container-xxl">
+      <div class="toc-offcanvas">
+        <div class="offcanvas-md offcanvas-start" tabindex="-1" id="tocOffcanvas" aria-labelledby="tocOffcanvasLabel">
+          <div class="offcanvas-header">
+            <h5 class="offcanvas-title" id="tocOffcanvasLabel">Table of Contents</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#tocOffcanvas" aria-label="Close"></button>
+          </div>
+          <div class="offcanvas-body">
+            <nav class="toc" id="toc"></nav>
+          </div>
+        </div>
+      </div>
+
+      <div class="content">
+        <div class="actionbar">
+          <button class="btn btn-lg border-0 d-md-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#tocOffcanvas" aria-controls="tocOffcanvas" aria-expanded="false" aria-label="Show table of contents">
+            <i class="bi bi-list"></i>
+          </button>
+
+          <nav id="breadcrumb"></nav>
+        </div>
+
+        <article data-uid="">
+<h1 id="error-handling">Error Handling</h1>
+
+<h2 id="exception-types">Exception types</h2>
+<p>All exceptions specific to OpaDotNet are derived from
+<a class="xref" href="../../api/OpaDotNet.Wasm.OpaRuntimeException.html">OpaRuntimeException</a>:</p>
+<pre><code class="lang-text">OpaRuntimeException                         policy can't be loaded or initialized
+├── OpaEvaluationException                  policy evaluation failed
+├── ExportResolutionException               WASM module doesn't export a function the OPA ABI requires
+└── BundleSignatureValidationException      bundle signature validation failed
+    └── BundleChecksumValidationException   file hash doesn't match the signature
+</code></pre>
+<pre><code class="lang-csharp">
+using OpaDotNet.Wasm;
+using OpaDotNet.Wasm.Validation;
+
+</code></pre><h2 id="loading-policies">Loading policies</h2>
+<p>Evaluator factories and the static <code>Create</code> methods read, unpack and instantiate the policy straight away, so a broken
+policy fails here rather than during evaluation.</p>
+<table>
+<thead>
+<tr>
+<th>Cause</th>
+<th>Exception</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Bundle can't be unpacked, or doesn't contain <code>policy.wasm</code></td>
+<td><code>OpaRuntimeException</code></td>
+</tr>
+<tr>
+<td>Bundle signature is missing (when required) or invalid</td>
+<td><code>BundleSignatureValidationException</code></td>
+</tr>
+<tr>
+<td>File in the bundle doesn't match its signed hash</td>
+<td><code>BundleChecksumValidationException</code></td>
+</tr>
+<tr>
+<td>WASM module doesn't expose the OPA ABI</td>
+<td><code>ExportResolutionException</code>, <code>OpaRuntimeException</code></td>
+</tr>
+<tr>
+<td><code>CachePath</code> directory doesn't exist</td>
+<td><code>DirectoryNotFoundException</code>, wrapped in <code>OpaRuntimeException</code> for bundles</td>
+</tr>
+</tbody>
+</table>
+<p>A WASM module that can't be instantiated at all (e.g. one that isn't an OPA policy and has unrelated imports) fails
+with Wasmtime's own <code>WasmtimeException</code>. See <a href="../compilation/signing.html">Bundle Signature Validation</a> for details on
+signature errors.</p>
+<pre><code class="lang-csharp">
+private static IOpaEvaluator? TryLoadPolicy(string bundlePath)
+{
+    try
+    {
+        using var bundle = File.OpenRead(bundlePath);
+        return OpaBundleEvaluatorFactory.Create(bundle);
+    }
+    catch (BundleSignatureValidationException)
+    {
+        // Bundle signature is invalid or file checksums don't match it.
+        // BundleChecksumValidationException is derived from this type.
+        return null;
+    }
+    catch (OpaRuntimeException)
+    {
+        // Bundle can't be unpacked or doesn't contain a valid OPA WASM module.
+        return null;
+    }
+}
+
+</code></pre><h2 id="evaluating-policies">Evaluating policies</h2>
+<p>Any failure during an <code>Evaluate*</code> call is reported as
+<a class="xref" href="../../api/OpaDotNet.Wasm.OpaEvaluationException.html">OpaEvaluationException</a>. Its message and <code>InnerException</code> tell you the
+cause.</p>
+<table>
+<thead>
+<tr>
+<th>Cause</th>
+<th>Message / inner exception</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Entrypoint passed to <code>Evaluate*</code> isn't defined in the policy</td>
+<td><code>Unknown entrypoint ...</code></td>
+</tr>
+<tr>
+<td><code>Evaluate&lt;TInput, TOutput&gt;</code> got an undefined result (see <a href="#undefined-results">below</a>)</td>
+<td><code>Policy evaluator returned empty result</code></td>
+</tr>
+<tr>
+<td>Evaluation exceeded <a href="options.html#timeout">Timeout</a></td>
+<td><code>Evaluation timeout</code>, inner <code>TrapException</code></td>
+</tr>
+<tr>
+<td>Built-in observed the timeout through its cancellation token</td>
+<td>inner <code>OperationCanceledException</code></td>
+</tr>
+<tr>
+<td>Memory needed exceeds <a href="options.html#memory">MaxMemoryPages</a></td>
+<td><code>Evaluation failed</code>, or <code>Aborted: ...</code></td>
+</tr>
+<tr>
+<td>Policy runtime error, e.g. conflicting values for a complete rule or function</td>
+<td><code>Aborted: ...</code></td>
+</tr>
+<tr>
+<td>Built-in threw and <code>StrictBuiltinErrors</code> is <code>true</code>, or built-in isn't implemented</td>
+<td>the built-in's exception as inner exception</td>
+</tr>
+</tbody>
+</table>
+<p>Built-in errors are handled differently depending on <code>StrictBuiltinErrors</code>. By default they make the built-in call
+undefined instead of failing the evaluation. See <a href="../reference/builtins.html#handling-exceptions">Handling exceptions</a>.</p>
+<p>A failed evaluation doesn't break the evaluator: its state is reset after every call, so you can keep using it.</p>
+<pre><code class="lang-csharp">
+private static bool IsAllowed(IOpaEvaluator engine, object input, string entrypoint)
+{
+    try
+    {
+        return engine.EvaluatePredicate(input, entrypoint).Result;
+    }
+    catch (OpaEvaluationException)
+    {
+        // Unknown entrypoint, timeout, memory limit, policy runtime error
+        // or built-in error (if StrictBuiltinErrors is enabled).
+        // The evaluator remains usable for subsequent evaluations.
+        return false;
+    }
+}
+
+</code></pre>
+<div class="NOTE">
+<h5>Note</h5>
+<p>Input serialization and result deserialization use <code>System.Text.Json</code> and aren't wrapped. A result that doesn't
+match <code>TOutput</code> throws <code>JsonException</code>. Check your <a href="options.html#json-serialization">serialization options</a> if that
+happens.</p>
+</div>
+<h2 id="undefined-results">Undefined results</h2>
+<p>In Rego a rule whose conditions aren't met is
+<a href="https://www.openpolicyagent.org/docs/latest/policy-language/#rules">undefined</a> rather than <code>false</code> or <code>null</code>, unless
+it has a <code>default</code> value. The <code>Evaluate*</code> methods handle this differently:</p>
+<table>
+<thead>
+<tr>
+<th>Method</th>
+<th>Undefined result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>EvaluatePredicate</code></td>
+<td><code>Result</code> is <code>false</code></td>
+</tr>
+<tr>
+<td><code>EvaluateOrDefault&lt;TInput, TOutput&gt;</code></td>
+<td><code>Result</code> is <code>default(TOutput)</code></td>
+</tr>
+<tr>
+<td><code>Evaluate&lt;TInput, TOutput&gt;</code></td>
+<td>throws <code>OpaEvaluationException</code></td>
+</tr>
+<tr>
+<td><code>EvaluateRaw</code></td>
+<td>returns <code>[]</code></td>
+</tr>
+</tbody>
+</table>
+<pre><code class="lang-csharp">
+var input = new { user = &quot;bob&quot; };
+
+// Undefined boolean result is reported as false.
+var allow = engine.EvaluatePredicate(input, &quot;example/allow&quot;);
+
+// Undefined result is reported as default(TOutput), null here.
+var role = engine.EvaluateOrDefault&lt;object, string&gt;(input, &quot;example/role&quot;);
+
+try
+{
+    // Evaluate requires the result to be defined.
+    engine.Evaluate&lt;object, string&gt;(input, &quot;example/role&quot;);
+}
+catch (OpaEvaluationException)
+{
+    // Policy evaluator returned empty result.
+}
+
+</code></pre>
+<div class="TIP">
+<h5>Tip</h5>
+<p><code>EvaluatePredicate</code> can't tell <code>false</code> from undefined. That's usually what you want for an <code>allow</code> rule, which should
+fail closed. If you need to tell them apart, use <code>EvaluateOrDefault&lt;TInput, bool?&gt;</code> or add a <code>default</code> to the rule.</p>
+</div>
+
+</article>
+
+        <div class="contribution d-print-none">
+          <a href="https://github.com/me-viper/OpaDotNet/blob/release/v2026.2.2/docs/articles/evaluation/errors.md/#L1" class="edit-link">Edit this page</a>
+        </div>
+
+        <div class="next-article d-print-none border-top" id="nextArticle"></div>
+
+      </div>
+
+      <div class="affix">
+        <nav id="affix"></nav>
+      </div>
+    </main>
+
+
+    <footer class="border-top text-secondary">
+      <div class="container-xxl">
+        <div class="flex-fill">
+          <span>Made with <a href="https://dotnet.github.io/docfx">docfx</a></span>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

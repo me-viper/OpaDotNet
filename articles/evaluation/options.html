@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+      <title>Engine Options | OpaDotNet 2026.2.2 </title>
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <meta name="title" content="Engine Options | OpaDotNet 2026.2.2 ">
+      
+      
+      <link rel="icon" href="../../favicon.ico">
+      <link rel="stylesheet" href="../../public/docfx.min.css">
+      <link rel="stylesheet" href="../../public/main.css">
+      <meta name="docfx:navrel" content="../../toc.html">
+      <meta name="docfx:tocrel" content="../toc.html">
+      
+      
+      
+      
+      <meta name="docfx:docurl" content="https://github.com/me-viper/OpaDotNet/blob/release/v2026.2.2/docs/articles/evaluation/options.md/#L1">
+      <meta name="loc:inThisArticle" content="In this article">
+      <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
+      <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
+      <meta name="loc:tocFilter" content="Filter by title">
+      <meta name="loc:nextArticle" content="Next">
+      <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:pagePrev" content="Previous">
+      <meta name="loc:pageNext" content="Next">
+      <meta name="loc:anchor" content="Anchor">
+      <meta name="loc:themeLight" content="Light">
+      <meta name="loc:themeDark" content="Dark">
+      <meta name="loc:themeAuto" content="Auto">
+      <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:changeVersion" content="Change version">
+      <meta name="loc:changeLocale" content="Change locale">
+      <meta name="loc:changeMoniker" content="Change moniker">
+      <meta name="loc:copy" content="Copy">
+      <meta name="loc:downloadPdf" content="Download PDF">
+
+      <script type="module" src="./../../public/docfx.min.js"></script>
+
+      <script>
+        const theme = localStorage.getItem('theme') || 'auto'
+        document.documentElement.setAttribute('data-bs-theme', theme === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme)
+      </script>
+
+  </head>
+
+  <body class="tex2jax_ignore" data-layout="" data-yaml-mime="">
+    <header class="bg-body border-bottom">
+      <nav id="autocollapse" class="navbar navbar-expand-md" role="navigation">
+        <div class="container-xxl flex-nowrap">
+          <a class="navbar-brand" href="../../index.html">
+            <img id="logo" class="svg" src="../../logo.svg" alt="OpaDotNet">
+            OpaDotNet
+          </a>
+          <button class="btn btn-lg d-md-none border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navpanel" aria-controls="navpanel" aria-expanded="false" aria-label="Toggle navigation">
+            <i class="bi bi-three-dots"></i>
+          </button>
+          <div class="collapse navbar-collapse" id="navpanel">
+            <div id="navbar">
+            </div>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <main class="container-xxl">
+      <div class="toc-offcanvas">
+        <div class="offcanvas-md offcanvas-start" tabindex="-1" id="tocOffcanvas" aria-labelledby="tocOffcanvasLabel">
+          <div class="offcanvas-header">
+            <h5 class="offcanvas-title" id="tocOffcanvasLabel">Table of Contents</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#tocOffcanvas" aria-label="Close"></button>
+          </div>
+          <div class="offcanvas-body">
+            <nav class="toc" id="toc"></nav>
+          </div>
+        </div>
+      </div>
+
+      <div class="content">
+        <div class="actionbar">
+          <button class="btn btn-lg border-0 d-md-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#tocOffcanvas" aria-controls="tocOffcanvas" aria-expanded="false" aria-label="Show table of contents">
+            <i class="bi bi-list"></i>
+          </button>
+
+          <nav id="breadcrumb"></nav>
+        </div>
+
+        <article data-uid="">
+<h1 id="engine-options">Engine Options</h1>
+
+<p><a class="xref" href="../../api/OpaDotNet.Wasm.WasmPolicyEngineOptions.html">WasmPolicyEngineOptions</a> controls how evaluators are created and how
+they run policies. Pass it to an evaluator factory constructor or to the static <code>Create</code> methods. If you don't,
+<code>WasmPolicyEngineOptions.Default</code> is used.</p>
+<pre><code class="lang-csharp">
+using System.Text.Json;
+
+using OpaDotNet.Wasm;
+using OpaDotNet.Wasm.Features;
+
+</code></pre><pre><code class="lang-csharp">
+var options = new WasmPolicyEngineOptions
+{
+    // Cancel evaluations running longer than 2 seconds.
+    Timeout = TimeSpan.FromSeconds(2),
+
+    // Start with 2 pages (128 KiB) and let memory grow up to 256 pages (16 MiB).
+    MinMemoryPages = 2,
+    MaxMemoryPages = 256,
+
+    // Fail evaluation instead of treating built-in errors as undefined.
+    StrictBuiltinErrors = true,
+};
+
+using var bundle = File.OpenRead(&quot;data/bundle.tar.gz&quot;);
+using var factory = new OpaBundleEvaluatorFactory(bundle, options);
+using var engine = factory.Create();
+
+</code></pre>
+<div class="IMPORTANT">
+<h5>Important</h5>
+<p>Options become read-only once they have been used to create an evaluator: setting any property afterwards throws
+<code>InvalidOperationException</code>. You can still pass the same instance to several factories.</p>
+</div>
+<h2 id="overview">Overview</h2>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="#timeout">Timeout</a></td>
+<td>none</td>
+<td>Maximum duration of a single evaluation.</td>
+</tr>
+<tr>
+<td><a href="#memory">MinMemoryPages</a></td>
+<td><code>2</code></td>
+<td>Initial size of the WASM memory, in 64 KiB pages.</td>
+</tr>
+<tr>
+<td><a href="#memory">MaxMemoryPages</a></td>
+<td>unlimited</td>
+<td>Maximum size of the WASM memory, in 64 KiB pages.</td>
+</tr>
+<tr>
+<td><a href="#json-serialization">SerializationOptions</a></td>
+<td>see below</td>
+<td>JSON options used for input, data and results.</td>
+</tr>
+<tr>
+<td><a href="#cachepath">CachePath</a></td>
+<td>none (in memory)</td>
+<td>Directory used to keep the policy on disk instead of memory.</td>
+</tr>
+<tr>
+<td><a href="#maxabiversion">MaxAbiVersion</a></td>
+<td>the policy's ABI version</td>
+<td>Highest OPA WASM ABI version the evaluator will use.</td>
+</tr>
+<tr>
+<td><code>StrictBuiltinErrors</code></td>
+<td><code>false</code></td>
+<td>See <a href="../reference/builtins.html#handling-exceptions">Handling exceptions</a>.</td>
+</tr>
+<tr>
+<td><code>SignatureValidation</code></td>
+<td>validate if signed</td>
+<td>See <a href="../compilation/signing.html">Bundle Signature Validation</a>.</td>
+</tr>
+<tr>
+<td><code>ConfigureBuiltins(...)</code></td>
+<td>default built-ins</td>
+<td>See <a href="builtins.html">Custom Built-in Functions</a>.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="timeout">Timeout</h2>
+<p><a class="xref" href="../../api/OpaDotNet.Wasm.WasmPolicyEngineOptions.html#OpaDotNet_Wasm_WasmPolicyEngineOptions_Timeout">Timeout</a> limits how long
+a single <code>Evaluate*</code> call may run. It doesn't apply to <code>SetData*</code> calls. When the limit is reached, evaluation is
+interrupted and <code>OpaEvaluationException</code> is thrown (see <a href="errors.html">Error Handling</a>).</p>
+<p>The timeout covers both the policy itself and the built-ins it calls. The policy is interrupted through Wasmtime epoch
+interruption. Built-ins can observe the timeout through <code>BuiltinContext.CancellationToken</code>, and async built-ins are
+cancelled through it.</p>
+<p>Enabling a timeout adds a small overhead to every evaluation, so leave it unset if your policies and inputs are
+trusted and bounded.</p>
+<h2 id="memory">Memory</h2>
+<p>OPA policies run in WebAssembly linear memory, which is allocated in 64 KiB pages.</p>
+<ul>
+<li><a class="xref" href="../../api/OpaDotNet.Wasm.WasmPolicyEngineOptions.html#OpaDotNet_Wasm_WasmPolicyEngineOptions_MinMemoryPages">MinMemoryPages</a>
+is the amount of memory every evaluator starts with.</li>
+<li><a class="xref" href="../../api/OpaDotNet.Wasm.WasmPolicyEngineOptions.html#OpaDotNet_Wasm_WasmPolicyEngineOptions_MaxMemoryPages">MaxMemoryPages</a>
+caps how far memory can grow. If it's not set, memory grows on demand up to the WebAssembly limit (4 GiB).</li>
+</ul>
+<p>Memory grows to fit external data, input and evaluation results, and it is not shrunk afterwards. Setting
+<code>MaxMemoryPages</code> protects the host from unexpectedly large input or data. Exceeding it during evaluation fails with
+<code>OpaEvaluationException</code>; exceeding it in <code>SetData*</code> throws the underlying Wasmtime exception. Every evaluator has its own memory, so the total footprint is roughly
+<code>evaluators × memory per evaluator</code>. Keep this in mind when you pool evaluators.</p>
+<h2 id="json-serialization">JSON serialization</h2>
+<p><a class="xref" href="../../api/OpaDotNet.Wasm.WasmPolicyEngineOptions.html#OpaDotNet_Wasm_WasmPolicyEngineOptions_SerializationOptions">SerializationOptions</a>
+are the <code>System.Text.Json</code> options used to serialize input and external data passed to <code>Evaluate*</code>/<code>SetData</code>, and to
+deserialize results returned by <code>Evaluate*</code>. They don't affect <code>EvaluateRaw</code> and <code>SetDataFromRawJson</code>, which work with
+JSON strings directly.</p>
+<p>The defaults don't set a naming policy, so C# property names are sent as is. A <code>Message</code> property becomes
+<code>input.Message</code>, which won't match <code>input.message</code> in Rego. Use
+<a class="xref" href="../../api/OpaDotNet.Wasm.WasmPolicyEngineOptions.html#OpaDotNet_Wasm_WasmPolicyEngineOptions_DefaultWithJsonOptions_">DefaultWithJsonOptions</a>
+to adjust the defaults:</p>
+<pre><code class="lang-csharp">
+public record HelloInput(string Message);
+
+</code></pre><pre><code class="lang-csharp">
+// By default C# property names are used as is: HelloInput.Message would become input.Message.
+var options = WasmPolicyEngineOptions.DefaultWithJsonOptions(
+    p =&gt; p.PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+    );
+
+using var bundle = File.OpenRead(&quot;data/bundle.tar.gz&quot;);
+using var engine = OpaBundleEvaluatorFactory.Create(bundle, options);
+
+// Input is serialized as { &quot;message&quot;: &quot;world&quot; }.
+var result = engine.EvaluatePredicate(new HelloInput(&quot;world&quot;));
+
+</code></pre>
+<p>You can also assign your own <code>JsonSerializerOptions</code> instance to <code>SerializationOptions</code>. It's copied, and OpaDotNet's
+internal converter for Rego sets is always added to the copy.</p>
+<div class="NOTE">
+<h5>Note</h5>
+<p>The default options use <code>JavaScriptEncoder.UnsafeRelaxedJsonEscaping</code>, so non-ASCII characters are passed to the
+policy unescaped. Keep this encoder if you replace the options and your input contains such characters.</p>
+</div>
+<h2 id="cachepath">CachePath</h2>
+<p>By default an evaluator factory keeps the policy WASM binary (and, for bundles, the unpacked bundle) in memory for its
+whole lifetime. If you set
+<a class="xref" href="../../api/OpaDotNet.Wasm.WasmPolicyEngineOptions.html#OpaDotNet_Wasm_WasmPolicyEngineOptions_CachePath">CachePath</a>, the factory
+instead copies the policy into a new subdirectory of that path. Every <code>Create()</code> call then reads the policy from disk,
+and for bundles unpacks and validates it again. The subdirectory is deleted when the factory is disposed.</p>
+<pre><code class="lang-csharp">
+// Directory must exist and be writable.
+var cache = Directory.CreateTempSubdirectory(&quot;opa-&quot;);
+
+var options = new WasmPolicyEngineOptions
+{
+    CachePath = cache.FullName,
+};
+
+using var bundle = File.OpenRead(&quot;data/bundle.tar.gz&quot;);
+
+// The factory copies the bundle into its own subdirectory of CachePath
+// and deletes that subdirectory when disposed.
+using (var factory = new OpaBundleEvaluatorFactory(bundle, options))
+{
+    // Each call reads and unpacks the bundle from disk.
+    using var engine = factory.Create();
+    var result = engine.EvaluatePredicate(new { message = &quot;world&quot; });
+}
+
+</code></pre>
+<p>The directory must exist and be writable. Use <code>CachePath</code> only when you keep many large policies loaded and memory
+matters more than evaluator creation time. It has no benefit for the static <code>Create</code> methods, because they dispose the
+factory right after creating the evaluator.</p>
+<h2 id="maxabiversion">MaxAbiVersion</h2>
+<p>OPA policies are compiled for a specific <a href="../ABI.html">WASM ABI version</a>. The evaluator uses the version the policy was
+built for unless
+<a class="xref" href="../../api/OpaDotNet.Wasm.WasmPolicyEngineOptions.html#OpaDotNet_Wasm_WasmPolicyEngineOptions_MaxAbiVersion">MaxAbiVersion</a>
+is lower. A value higher than the policy's version is ignored. <code>IOpaEvaluator.AbiVersion</code> reports the version in use.</p>
+<pre><code class="lang-csharp">
+var options = new WasmPolicyEngineOptions
+{
+    // Use ABI 1.2 even if the policy was built for a newer ABI.
+    MaxAbiVersion = new Version(1, 2),
+};
+
+using var bundle = File.OpenRead(&quot;data/bundle.tar.gz&quot;);
+using var engine = OpaBundleEvaluatorFactory.Create(bundle, options);
+
+// engine.AbiVersion is 1.2 now, so features that need ABI 1.3 are not available.
+var canUpdateData = engine.TryGetFeature&lt;IUpdateDataFeature&gt;(out _);
+
+</code></pre>
+<p>ABI-specific features, such as <code>IUpdateDataFeature</code> (ABI 1.3+), are available through <code>IOpaEvaluator.TryGetFeature</code>
+only when the selected version supports them. Lowering the ABI version is mostly useful for working around a problem
+with a newer ABI or for testing.</p>
+
+</article>
+
+        <div class="contribution d-print-none">
+          <a href="https://github.com/me-viper/OpaDotNet/blob/release/v2026.2.2/docs/articles/evaluation/options.md/#L1" class="edit-link">Edit this page</a>
+        </div>
+
+        <div class="next-article d-print-none border-top" id="nextArticle"></div>
+
+      </div>
+
+      <div class="affix">
+        <nav id="affix"></nav>
+      </div>
+    </main>
+
+
+    <footer class="border-top text-secondary">
+      <div class="container-xxl">
+        <div class="flex-fill">
+          <span>Made with <a href="https://dotnet.github.io/docfx">docfx</a></span>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>
