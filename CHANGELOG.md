@@ -22,6 +22,8 @@
 * Fix `net.cidr_expand` accepting a bare IP address; like OPA it now requires a prefix length
 * Throw `OpaEvaluationException` instead of an internal exception type when policy evaluation is aborted (e.g.
   conflicting rule values)
+* Update `YamlDotNet` to 18.1.2 (GHSA-r5w3-c3gf-w53h) and `System.IdentityModel.Tokens.Jwt` to 8.26.0, which brings in
+  the fixed `Microsoft.Bcl.Cryptography` 10.0.16 (GHSA-jhxf-6qff-p2jg)
 
 ### OpaDotNet.Extensions.AspNetCore
 
