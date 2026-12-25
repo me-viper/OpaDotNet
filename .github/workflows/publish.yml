@@ -12,6 +12,9 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     needs: [ build ]
+    permissions:
+      contents: read
+      id-token: write # NuGet trusted publishing
     steps:
     - name: Version
       run: echo "Publishing ${{ needs.build.outputs.version }}"
@@ -21,12 +24,18 @@ jobs:
         name: artifacts
         path: ./artifacts
 
+    - name: NuGet Login
+      id: login
+      uses: NuGet/login@v1
+      with:
+        user: me-viper
+
     - name: Push Nuget Package
       run: dotnet nuget push "./artifacts/*.nupkg" -k ${NUGET_API_KEY} -s https://api.nuget.org/v3/index.json --skip-duplicate
       env:
-        NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+        NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
 
     - name: Push Nuget Symbols
       run: dotnet nuget push "./artifacts/*.snupkg" -k ${NUGET_API_KEY} -s https://api.nuget.org/v3/index.json --skip-duplicate
       env:
-        NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+        NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
