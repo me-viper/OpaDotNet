@@ -1,4 +1,4 @@
-﻿# METADATA
+# METADATA
 # title: Metadata Package
 # description: A set of rules illustrating how metadata annotations can be merged.
 # authors:

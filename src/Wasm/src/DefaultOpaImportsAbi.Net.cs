@@ -1,4 +1,4 @@
-﻿extern alias Ipn;
+extern alias Ipn;
 using System.Net;
 using System.Net.Sockets;
 using System.Numerics;

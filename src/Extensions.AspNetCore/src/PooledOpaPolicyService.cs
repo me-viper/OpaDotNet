@@ -1,4 +1,4 @@
-﻿using DotNext.Threading;
+using DotNext.Threading;
 
 using Microsoft.Extensions.ObjectPool;
 using Microsoft.Extensions.Options;

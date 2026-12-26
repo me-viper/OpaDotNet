@@ -1,4 +1,4 @@
-﻿namespace OpaDotNet.Wasm.Tests;
+namespace OpaDotNet.Wasm.Tests;
 
 public partial class SdkJsonPatchTests
 {

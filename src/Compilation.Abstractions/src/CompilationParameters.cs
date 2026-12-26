@@ -1,4 +1,4 @@
-﻿namespace OpaDotNet.Compilation.Abstractions;
+namespace OpaDotNet.Compilation.Abstractions;
 
 /// <summary>
 /// Compilation parameters.

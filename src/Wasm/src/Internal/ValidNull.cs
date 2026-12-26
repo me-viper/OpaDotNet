@@ -1,4 +1,4 @@
-﻿namespace OpaDotNet.Wasm.Internal;
+namespace OpaDotNet.Wasm.Internal;
 
 internal sealed class ValidNull
 {

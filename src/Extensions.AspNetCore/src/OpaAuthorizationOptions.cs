@@ -1,4 +1,4 @@
-﻿using OpaDotNet.Wasm;
+using OpaDotNet.Wasm;
 
 namespace OpaDotNet.Extensions.AspNetCore;
 

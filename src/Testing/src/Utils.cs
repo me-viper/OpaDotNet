@@ -1,4 +1,4 @@
-﻿namespace OpaDotNet.InternalTesting;
+namespace OpaDotNet.InternalTesting;
 
 public static class Utils
 {

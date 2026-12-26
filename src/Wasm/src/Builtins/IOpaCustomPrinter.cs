@@ -1,4 +1,4 @@
-﻿namespace OpaDotNet.Wasm.Builtins;
+namespace OpaDotNet.Wasm.Builtins;
 
 /// <summary>
 /// When implemented provides a way to customize printing from the policy evaluation.

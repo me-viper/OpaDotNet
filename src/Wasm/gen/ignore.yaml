@@ -1,4 +1,4 @@
-﻿# Exclude:
+# Exclude:
 # Regex with test case name
 - reason: Internal SDK specifics
   regex:

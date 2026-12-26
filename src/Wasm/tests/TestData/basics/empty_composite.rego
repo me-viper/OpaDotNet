@@ -1,4 +1,4 @@
-﻿package example
+package example
 
 x := rx {
     rx := 1 == data.nop

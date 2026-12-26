@@ -1,4 +1,4 @@
-﻿package watch
+package watch
 import future.keywords.if
 
 # METADATA

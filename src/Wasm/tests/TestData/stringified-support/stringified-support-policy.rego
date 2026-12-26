@@ -1,4 +1,4 @@
-﻿package stringified.support
+package stringified.support
 
 default hasPermission = false
 default plainInputBoolean = false

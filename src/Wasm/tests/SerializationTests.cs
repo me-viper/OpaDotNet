@@ -1,4 +1,4 @@
-﻿using OpaDotNet.InternalTesting;
+using OpaDotNet.InternalTesting;
 using OpaDotNet.Wasm.Rego;
 using OpaDotNet.Wasm.Tests.Common;
 

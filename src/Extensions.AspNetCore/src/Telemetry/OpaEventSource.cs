@@ -1,4 +1,4 @@
-﻿using System.Diagnostics.Metrics;
+using System.Diagnostics.Metrics;
 using System.Diagnostics.Tracing;
 
 namespace OpaDotNet.Extensions.AspNetCore.Telemetry;

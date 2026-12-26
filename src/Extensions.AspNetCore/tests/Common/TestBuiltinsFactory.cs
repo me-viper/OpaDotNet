@@ -1,4 +1,4 @@
-﻿namespace OpaDotNet.Extensions.AspNetCore.Tests.Common;
+namespace OpaDotNet.Extensions.AspNetCore.Tests.Common;
 
 // internal class TestBuiltinsFactory(ILoggerFactory? loggerFactory = null, TimeProvider? timeProvider = null) : IBuiltinsFactory
 // {

@@ -1,4 +1,4 @@
-﻿using OpaDotNet.Compilation.Abstractions;
+using OpaDotNet.Compilation.Abstractions;
 
 namespace OpaDotNet.Compilation.Cli;
 

@@ -1,4 +1,4 @@
-﻿using System.Text.Json.Nodes;
+using System.Text.Json.Nodes;
 
 // ReSharper disable once CheckNamespace
 namespace OpaDotNet.Wasm.Tests;

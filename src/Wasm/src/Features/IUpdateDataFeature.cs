@@ -1,4 +1,4 @@
-﻿namespace OpaDotNet.Wasm.Features;
+namespace OpaDotNet.Wasm.Features;
 
 /// <summary>
 /// External data manipulation.

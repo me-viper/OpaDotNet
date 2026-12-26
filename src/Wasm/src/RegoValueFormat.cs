@@ -1,4 +1,4 @@
-﻿namespace OpaDotNet.Wasm;
+namespace OpaDotNet.Wasm;
 
 /// <summary>
 /// Value format.

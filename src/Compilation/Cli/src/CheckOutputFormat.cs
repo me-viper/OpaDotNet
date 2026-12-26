@@ -1,4 +1,4 @@
-﻿namespace OpaDotNet.Compilation.Cli;
+namespace OpaDotNet.Compilation.Cli;
 
 /// <summary>
 /// Check output format.

@@ -1,4 +1,4 @@
-﻿package parallel
+package parallel
 
 import future.keywords.if
 

@@ -1,4 +1,4 @@
-﻿using Microsoft.Extensions.ObjectPool;
+using Microsoft.Extensions.ObjectPool;
 
 using OpaDotNet.Extensions.AspNetCore.Telemetry;
 using OpaDotNet.Wasm;

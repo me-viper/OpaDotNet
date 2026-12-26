@@ -1,4 +1,4 @@
-﻿using OpaDotNet.Wasm.Tests.Common;
+using OpaDotNet.Wasm.Tests.Common;
 
 using Wasmtime;
 

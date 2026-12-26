@@ -1,4 +1,4 @@
-﻿# DotNet references validation
+# DotNet references validation
 
 This sample demonstrates simple use case when we want to ensure dotnet projects reference only "approved" nuget
 packages.

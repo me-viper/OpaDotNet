@@ -1,4 +1,4 @@
-﻿namespace OpaDotNet.Wasm.Builtins;
+namespace OpaDotNet.Wasm.Builtins;
 
 /// <summary>
 /// Context available to custom built-in function implementations.

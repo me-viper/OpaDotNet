@@ -1,4 +1,4 @@
-﻿namespace OpaDotNet.Extensions.AspNetCore;
+namespace OpaDotNet.Extensions.AspNetCore;
 
 /// <summary>
 /// Represents OPA policy requirement.

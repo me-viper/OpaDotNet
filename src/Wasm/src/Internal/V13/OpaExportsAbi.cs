@@ -1,4 +1,4 @@
-﻿using Wasmtime;
+using Wasmtime;
 
 namespace OpaDotNet.Wasm.Internal.V13;
 

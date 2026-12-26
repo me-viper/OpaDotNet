@@ -1,4 +1,4 @@
-﻿trustedPackages:
+trustedPackages:
   - name: ^Microsoft.*$
     minVersion: "7.0.0"
   - name: ^System.*$

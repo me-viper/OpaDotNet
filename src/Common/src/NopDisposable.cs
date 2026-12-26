@@ -1,4 +1,4 @@
-﻿namespace OpaDotNet.Common;
+namespace OpaDotNet.Common;
 
 internal sealed class NopDisposable : IDisposable
 {

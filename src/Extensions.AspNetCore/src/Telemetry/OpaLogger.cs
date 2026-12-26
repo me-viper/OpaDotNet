@@ -1,4 +1,4 @@
-﻿namespace OpaDotNet.Extensions.AspNetCore.Telemetry;
+namespace OpaDotNet.Extensions.AspNetCore.Telemetry;
 
 internal static partial class OpaLogger
 {

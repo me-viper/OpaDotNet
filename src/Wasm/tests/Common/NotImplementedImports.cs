@@ -1,4 +1,4 @@
-﻿namespace OpaDotNet.Wasm.Tests.Common;
+namespace OpaDotNet.Wasm.Tests.Common;
 
 public class NotImplementedImports : IOpaImportsAbi
 {

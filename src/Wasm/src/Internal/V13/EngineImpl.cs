@@ -1,4 +1,4 @@
-﻿using OpaDotNet.Wasm.Features;
+using OpaDotNet.Wasm.Features;
 
 using Wasmtime;
 

@@ -1,3 +1,3 @@
-﻿namespace OpaDotNet.Wasm.Internal;
+namespace OpaDotNet.Wasm.Internal;
 
 internal record OpaPolicy(ReadOnlyMemory<byte> Policy, ReadOnlyMemory<byte> Data);

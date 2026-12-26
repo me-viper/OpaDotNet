@@ -1,4 +1,4 @@
-﻿package example.one
+package example.one
 
 default myRule = false
 default myOtherRule = false

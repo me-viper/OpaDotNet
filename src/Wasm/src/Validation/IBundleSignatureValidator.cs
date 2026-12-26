@@ -1,4 +1,4 @@
-﻿namespace OpaDotNet.Wasm.Validation;
+namespace OpaDotNet.Wasm.Validation;
 
 internal interface IBundleSignatureValidator
 {

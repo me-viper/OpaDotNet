@@ -1,4 +1,4 @@
-﻿namespace OpaDotNet.Wasm.Tests.Common;
+namespace OpaDotNet.Wasm.Tests.Common;
 
 internal static class TestHelpers
 {

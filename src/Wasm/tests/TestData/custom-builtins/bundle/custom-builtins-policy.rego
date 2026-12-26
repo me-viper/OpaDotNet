@@ -1,4 +1,4 @@
-﻿package custom_builtins
+package custom_builtins
 
 zero_arg = x {
   x = custom.zeroArgBuiltin()

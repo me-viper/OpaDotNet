@@ -1,4 +1,4 @@
-﻿package serialization
+package serialization
 
 isArray {
     r := custom.setOrArray(["1", "2"])

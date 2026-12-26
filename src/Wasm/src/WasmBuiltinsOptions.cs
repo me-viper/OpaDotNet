@@ -1,4 +1,4 @@
-﻿using OpaDotNet.Wasm.Builtins;
+using OpaDotNet.Wasm.Builtins;
 
 namespace OpaDotNet.Wasm;
 

@@ -1,4 +1,4 @@
-﻿namespace OpaDotNet.Wasm.Rego;
+namespace OpaDotNet.Wasm.Rego;
 
 internal class RegoSet<T>
 {

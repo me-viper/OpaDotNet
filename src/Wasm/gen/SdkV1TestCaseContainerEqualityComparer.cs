@@ -1,4 +1,4 @@
-﻿namespace OpaDotNet.Wasm.Generators;
+namespace OpaDotNet.Wasm.Generators;
 
 internal class SdkV1TestCaseContainerEqualityComparer : IEqualityComparer<SdkV1TestCaseContainer?>
 {

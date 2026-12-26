@@ -1,4 +1,4 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 
 using OpaDotNet.Compilation.Abstractions;
 using OpaDotNet.Extensions.AspNetCore.Tests.Common;

@@ -1,4 +1,4 @@
-﻿namespace OpaDotNet.Extensions.AspNetCore.Tests;
+namespace OpaDotNet.Extensions.AspNetCore.Tests;
 
 public class OpaPolicyRequirementTests
 {

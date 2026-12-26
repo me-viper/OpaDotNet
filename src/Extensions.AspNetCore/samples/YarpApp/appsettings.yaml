@@ -1,4 +1,4 @@
-﻿policies:
+policies:
   - name: p1
     data.yaml: |
       a: 1

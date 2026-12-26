@@ -1,4 +1,4 @@
-﻿using OpaDotNet.Wasm.Rego;
+using OpaDotNet.Wasm.Rego;
 
 namespace OpaDotNet.Wasm.Tests;
 

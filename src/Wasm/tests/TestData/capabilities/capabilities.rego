@@ -1,4 +1,4 @@
-﻿package capabilities
+package capabilities
 
 f {
   s := custom.zeroArgBuiltin()

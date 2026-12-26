@@ -1,4 +1,4 @@
-﻿namespace OpaDotNet.Wasm.Generators;
+namespace OpaDotNet.Wasm.Generators;
 
 [UsedImplicitly]
 internal class TestCaseFilterDefinition

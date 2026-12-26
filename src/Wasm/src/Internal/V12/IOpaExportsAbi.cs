@@ -1,4 +1,4 @@
-﻿namespace OpaDotNet.Wasm.Internal.V12;
+namespace OpaDotNet.Wasm.Internal.V12;
 
 /// <summary>
 /// OPA WASM ABI v1.2

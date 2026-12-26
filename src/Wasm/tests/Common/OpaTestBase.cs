@@ -1,4 +1,4 @@
-﻿using OpaDotNet.Compilation.Abstractions;
+using OpaDotNet.Compilation.Abstractions;
 using OpaDotNet.InternalTesting;
 
 namespace OpaDotNet.Wasm.Tests.Common;
