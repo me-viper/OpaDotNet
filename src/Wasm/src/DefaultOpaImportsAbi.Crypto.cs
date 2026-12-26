@@ -1,4 +1,5 @@
 using System.Buffers;
+using System.Formats.Asn1;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
@@ -73,8 +74,35 @@ public partial class DefaultOpaImportsAbi
 
     private static object[] X509ParseAndVerifyCertificates(string certs)
     {
-        var chain = X509ParseInternal(certs);
-        return X509Verify(chain.ToArray());
+        X509Certificate2Collection? parsed = null;
+
+        try
+        {
+            parsed = X509ParseInternal(certs);
+            var chain = X509Verify(parsed);
+
+            if (chain != null)
+                return [true, chain.Select(X509CertJson.ToJson).ToArray()];
+        }
+        catch (Exception ex) when (ex is FormatException or CryptographicException or AsnContentException or ArgumentException)
+        {
+            // OPA reports malformed input as failed verification rather than as built-in error.
+        }
+        finally
+        {
+            DisposeAll(parsed);
+        }
+
+        return [false, Array.Empty<object>()];
+    }
+
+    private static void DisposeAll(X509Certificate2Collection? certs)
+    {
+        if (certs == null)
+            return;
+
+        foreach (var cert in certs)
+            cert.Dispose();
     }
 
     private static X509CertJson[]? X509ParseCertificates(string certs)
@@ -90,69 +118,202 @@ public partial class DefaultOpaImportsAbi
     {
         var chain = new X509Certificate2Collection();
 
-        if (IsRawPem(certs))
-        {
-            chain.ImportFromPem(certs);
-            return chain;
-        }
-
-        var bytes = ArrayPool<byte>.Shared.Rent(certs.Length);
-        char[]? decodedChars = null;
-
         try
         {
-            if (!Convert.TryFromBase64Chars(certs, bytes, out var bw))
-                throw new FormatException("Failed to parse certificate");
-
-            ReadOnlySpan<byte> decodedBytes = bytes.AsSpan(0, bw);
-
-            if (!IsRawPem(decodedBytes))
+            if (IsRawPem(certs))
             {
-                var cert = X509CertificateLoader.LoadCertificate(decodedBytes);
-                chain.Add(cert);
+                ImportCertificatesFromPem(chain, certs);
+                return chain;
             }
+
+            ReadOnlySpan<byte> decoded = Convert.FromBase64String(certs.ToString());
+
+            if (IsRawPem(decoded))
+                ImportCertificatesFromPem(chain, Encoding.UTF8.GetString(decoded));
             else
-            {
-                decodedChars = ArrayPool<char>.Shared.Rent(decodedBytes.Length);
-                var chars = Encoding.UTF8.GetChars(decodedBytes, decodedChars);
-                chain.ImportFromPem(decodedChars.AsSpan(0, chars));
-            }
+                ImportCertificatesFromDer(chain, decoded);
 
             return chain;
         }
-        finally
+        catch
         {
-            ArrayPool<byte>.Shared.Return(bytes);
-
-            if (decodedChars != null)
-                ArrayPool<char>.Shared.Return(decodedChars);
+            DisposeAll(chain);
+            throw;
         }
     }
 
-    private static object[] X509Verify(X509Certificate2[] certs)
+    private static void ImportCertificatesFromPem(X509Certificate2Collection result, ReadOnlySpan<char> pem)
     {
-        if (certs.Length <= 1)
-            return [false, Array.Empty<object>()];
+        var remaining = pem;
 
-        var leaf = certs[^1];
+        while (PemEncoding.TryFind(remaining, out var fields))
+        {
+            var label = remaining[fields.Label];
 
-        var chain = new X509Certificate2Collection(certs[..^1]);
+            if (label is not "CERTIFICATE")
+                throw new FormatException($"PEM block type is '{label}', expected CERTIFICATE");
+
+            remaining = remaining[fields.Location.End..];
+        }
+
+        result.ImportFromPem(pem);
+    }
+
+    // DER chain is just a number of concatenated certificates.
+    private static void ImportCertificatesFromDer(X509Certificate2Collection result, ReadOnlySpan<byte> der)
+    {
+        while (!der.IsEmpty)
+        {
+            AsnDecoder.ReadEncodedValue(der, AsnEncodingRules.DER, out _, out _, out var length);
+            result.Add(X509CertificateLoader.LoadCertificate(der[..length]));
+            der = der[length..];
+        }
+    }
+
+    /// <summary>
+    /// Verifies certificates the way OPA does: the first one is the trust anchor, the last one is the leaf,
+    /// everything in between are intermediates.
+    /// </summary>
+    /// <returns>Verified chain starting from the leaf or <c>null</c> if verification fails.</returns>
+    private static List<X509Certificate2>? X509Verify(X509Certificate2Collection certs)
+    {
+        if (certs.Count <= 1)
+            return null;
+
+        var anchor = certs[0];
 
         using var validator = new X509Chain();
 
-        for (var i = 1; i < certs.Length - 1; i++)
-            validator.ChainPolicy.ExtraStore.Add(chain[i]);
-
-        validator.ChainPolicy.CustomTrustStore.Add(chain[0]);
         validator.ChainPolicy.TrustMode = X509ChainTrustMode.CustomRootTrust;
         validator.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck;
 
-        var isValid = validator.Build(leaf);
+        // Certificates are not trusted, so they must not be able to trigger network requests.
+        validator.ChainPolicy.DisableCertificateDownloads = true;
 
-        if (!isValid)
-            return [false, Array.Empty<object>()];
+        for (var i = 1; i < certs.Count - 1; i++)
+            validator.ChainPolicy.ExtraStore.Add(certs[i]);
 
-        return [true, certs.Select(X509CertJson.ToJson).ToArray()];
+        var isRootAnchor = anchor.SubjectName.RawData.AsSpan().SequenceEqual(anchor.IssuerName.RawData);
+
+        if (isRootAnchor)
+            validator.ChainPolicy.CustomTrustStore.Add(anchor);
+        else
+        {
+            // Unlike Go, dotnet can't use an intermediate as the trust anchor. Chain with unknown root is allowed here
+            // because BuildVerifiedChain requires it to end with the anchor.
+            validator.ChainPolicy.ExtraStore.Add(anchor);
+            validator.ChainPolicy.VerificationFlags = X509VerificationFlags.AllowUnknownCertificateAuthority;
+        }
+
+        if (!validator.Build(certs[^1]))
+            return null;
+
+        var chain = BuildVerifiedChain(validator, certs);
+
+        if (chain == null)
+            return null;
+
+        // Windows ignores name constraints if chain doesn't end with a root, so it's not possible to tell if they are met.
+        if (!isRootAnchor && chain.Any(HasNameConstraints))
+            return null;
+
+        // OpenSSL doesn't check validity period of the trust anchor which is not self-signed.
+        var now = DateTime.UtcNow;
+
+        if (!chain.All(p => p.NotBefore.ToUniversalTime() <= now && now <= p.NotAfter.ToUniversalTime()))
+            return null;
+
+        // Signature of the trust anchor is irrelevant.
+        if (!chain.Take(chain.Count - 1).All(HasSecureSignatureAlgorithm))
+            return null;
+
+        return chain.All(AllowsServerAuth) ? chain : null;
+    }
+
+    /// <summary>
+    /// Maps chain to the supplied certificates up to the trust anchor.
+    /// </summary>
+    /// <returns>
+    /// <c>null</c> if chain doesn't contain the anchor or has certificates which were not supplied, e.g. ones from the
+    /// operating system store.
+    /// </returns>
+    private static List<X509Certificate2>? BuildVerifiedChain(X509Chain validator, X509Certificate2Collection certs)
+    {
+        var result = new List<X509Certificate2>();
+
+        foreach (var element in validator.ChainElements)
+        {
+            var index = 0;
+
+            while (index < certs.Count && !certs[index].RawDataMemory.Span.SequenceEqual(element.Certificate.RawDataMemory.Span))
+                index++;
+
+            if (index == certs.Count)
+                return null;
+
+            result.Add(certs[index]);
+
+            if (index == 0)
+                return result;
+        }
+
+        return null;
+    }
+
+    private static bool HasNameConstraints(X509Certificate2 cert) => cert.Extensions.Any(p => p.Oid?.Value == "2.5.29.30");
+
+    // Same algorithms Go accepts for certificates. Notably MD5 and SHA-1 are not allowed.
+    private static bool HasSecureSignatureAlgorithm(X509Certificate2 cert)
+    {
+        const string rsaPss = "1.2.840.113549.1.1.10";
+
+        return cert.SignatureAlgorithm.Value switch
+        {
+            // RSA PKCS#1 v1.5 with SHA-256, SHA-384 and SHA-512.
+            "1.2.840.113549.1.1.11" or "1.2.840.113549.1.1.12" or "1.2.840.113549.1.1.13" => true,
+
+            // ECDSA with SHA-256, SHA-384 and SHA-512.
+            "1.2.840.10045.4.3.2" or "1.2.840.10045.4.3.3" or "1.2.840.10045.4.3.4" => true,
+
+            // Ed25519.
+            "1.3.101.112" => true,
+
+            // Hash algorithm is a parameter.
+            rsaPss => GetRsaPssHashAlgorithm(cert)
+                is "2.16.840.1.101.3.4.2.1" or "2.16.840.1.101.3.4.2.2" or "2.16.840.1.101.3.4.2.3",
+
+            _ => false,
+        };
+    }
+
+    private static string? GetRsaPssHashAlgorithm(X509Certificate2 cert)
+    {
+        var certificate = new AsnReader(cert.RawDataMemory, AsnEncodingRules.DER).ReadSequence();
+
+        // TBSCertificate.
+        certificate.ReadEncodedValue();
+
+        var algorithm = certificate.ReadSequence();
+        algorithm.ReadObjectIdentifier();
+
+        var parameters = algorithm.ReadSequence();
+        var hashTag = new Asn1Tag(TagClass.ContextSpecific, 0, true);
+
+        // Hash is optional and defaults to SHA-1.
+        if (!parameters.HasData || !parameters.PeekTag().HasSameClassAndValue(hashTag))
+            return null;
+
+        return parameters.ReadSequence(hashTag).ReadSequence().ReadObjectIdentifier();
+    }
+
+    private static bool AllowsServerAuth(X509Certificate2 cert)
+    {
+        const string anyUsage = "2.5.29.37.0";
+        const string serverAuth = "1.3.6.1.5.5.7.3.1";
+
+        return cert.Extensions
+            .OfType<X509EnhancedKeyUsageExtension>()
+            .All(p => p.EnhancedKeyUsages.Count == 0 || p.EnhancedKeyUsages.Cast<Oid>().Any(oid => oid.Value is anyUsage or serverAuth));
     }
 
     private static JsonWebKey X509ParseRsaPrivateKey(string pem)

@@ -43,10 +43,6 @@
   regex:
   - jsonpatch/set
 
-- reason: 'TODO: No easy way to parse DER certificate chain'
-  regex:
-  - cryptox509parsecertificates/DER, chain, b64
-
 - reason: 'TODO: BigInt built-ins dont look right'
   regex:
   - numbersrangestep/big int step

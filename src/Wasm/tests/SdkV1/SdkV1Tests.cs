@@ -68,6 +68,13 @@ public partial class SdkV1Tests : SdkTestBase
             return;
         }
 
+        if (testCase.Note.StartsWith("cryptox509parseandverifycertificates/", StringComparison.Ordinal))
+        {
+            // Verified chain must start with the leaf.
+            testCase.Assert = (JsonNode e, JsonNode r) => Assert.True(r.IsEquivalentTo(e, true));
+            return;
+        }
+
         if (string.Equals(testCase.Note, "cryptox509parsersaprivatekey/valid", StringComparison.Ordinal))
         {
             testCase.Assert = (JsonNode e, JsonNode r) =>

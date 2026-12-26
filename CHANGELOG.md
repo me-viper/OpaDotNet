@@ -5,6 +5,14 @@
 ### OpaDotNet.Wasm v4.0.1
 
 * **Breaking:** Remove net8.0 and net9.0 support
+* **Breaking:** Fix `crypto.x509.parse_and_verify_certificates` to match OPA:
+  * Reject certificates which don't allow server authentication and certificates signed with MD5 or SHA-1
+  * Never download missing intermediate certificates or use ones from the operating system store
+  * Return verified chain starting from the leaf and without unused certificates
+  * Return `[false, []]` for malformed input instead of being undefined
+  * Support trust anchors which are not self-signed, unless the chain has name constraints
+* **Breaking:** Fix `crypto.x509.parse_certificates` and `crypto.x509.parse_and_verify_certificates` to support DER
+  certificate chains and to reject PEM blocks other than `CERTIFICATE`
 
 ### OpaDotNet.Extensions.AspNetCore v4.0.1
 
