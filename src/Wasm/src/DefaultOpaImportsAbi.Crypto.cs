@@ -365,7 +365,55 @@ public partial class DefaultOpaImportsAbi
         using var rsa = RSA.Create();
         rsa.ImportFromPem(key);
         var k = new RsaSecurityKey(rsa);
-        return JsonWebKeyConverter.ConvertFromRSASecurityKey(k);
+        var result = JsonWebKeyConverter.ConvertFromRSASecurityKey(k);
+
+        result.D = Base64UrlEncoder.Encode(GetRsaPrivateExponent(key));
+        result.DP = TrimLeadingZeros(result.DP);
+        result.DQ = TrimLeadingZeros(result.DQ);
+        result.QI = TrimLeadingZeros(result.QI);
+
+        return result;
+
+        // Dotnet pads numbers to the size of the modulus.
+        static string TrimLeadingZeros(string value)
+            => Base64UrlEncoder.Encode(Base64UrlEncoder.DecodeBytes(value).AsSpan().TrimStart((byte)0).ToArray());
+    }
+
+    // On Windows RSA.ExportParameters recalculates private exponent. The result is equivalent but differs from the one in
+    // the key, so it has to be read from the key itself.
+    private static byte[] GetRsaPrivateExponent(ReadOnlySpan<char> pem)
+    {
+        while (PemEncoding.TryFind(pem, out var fields))
+        {
+            var label = pem[fields.Label];
+
+            if (label is "RSA PRIVATE KEY" or "PRIVATE KEY")
+            {
+                var der = Convert.FromBase64String(pem[fields.Base64Data].ToString());
+                var key = new AsnReader(der, AsnEncodingRules.BER).ReadSequence();
+
+                // Version.
+                key.ReadInteger();
+
+                if (label is "PRIVATE KEY")
+                {
+                    // Algorithm.
+                    key.ReadSequence();
+                    key = new AsnReader(key.ReadOctetString(), AsnEncodingRules.BER).ReadSequence();
+                    key.ReadInteger();
+                }
+
+                // Modulus and public exponent.
+                key.ReadInteger();
+                key.ReadInteger();
+
+                return key.ReadIntegerBytes().Span.TrimStart((byte)0).ToArray();
+            }
+
+            pem = pem[fields.Location.End..];
+        }
+
+        throw new CryptographicException("Unable to find private key");
     }
 
     private static object X509ParseCertificateRequest(ReadOnlySpan<char> csr)
@@ -582,7 +630,7 @@ public partial class DefaultOpaImportsAbi
 
                 result = new
                 {
-                    D = k.D.ToJson(),
+                    D = GetRsaPrivateExponent(key).ToJson(),
                     E = k.Exponent.ToJson(),
                     N = k.Modulus.ToJson(),
                     Primes = new[] { k.P.ToJson(), k.Q.ToJson() },

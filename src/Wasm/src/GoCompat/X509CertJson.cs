@@ -1,4 +1,6 @@
+using System.Formats.Asn1;
 using System.Security.Cryptography.X509Certificates;
+using System.Text;
 using System.Text.Json.Serialization;
 
 namespace OpaDotNet.Wasm.GoCompat;
@@ -20,9 +22,9 @@ internal record X509CertJson
     public X500DnJson? Subject { get; set; }
 
     [JsonPropertyName("DNSNames")]
-    public string[]? DnsNames { get; set; }
+    public List<string>? DnsNames { get; set; }
 
-    public string[]? EmailAddresses { get; set; }
+    public List<string>? EmailAddresses { get; set; }
 
     [JsonPropertyName("IsCA")]
     public bool IsCa { get; set; }
@@ -37,7 +39,7 @@ internal record X509CertJson
 
     public string? AuthorityKeyId { get; set; }
 
-    public string? SerialNumber { get; set; }
+    public BigIntJson? SerialNumber { get; set; }
 
     public string? Signature { get; set; }
 
@@ -49,44 +51,28 @@ internal record X509CertJson
 
     public string? RawIssuer { get; set; }
 
-    public HashSet<X509ExtJson> Extensions { get; set; } = new();
+    public List<X509ExtJson>? Extensions { get; set; }
 
     public string? Thumbprint { get; set; }
 
     [JsonPropertyName("URIStrings")]
-    public string[]? UriStrings { get; set; }
-
+    public List<string>? UriStrings { get; set; }
 
     public static X509CertJson ToJson(X509Certificate2 source)
     {
-        var dns1 = source.GetNameInfo(X509NameType.DnsFromAlternativeName, false);
-        var email = source.GetNameInfo(X509NameType.EmailName, false);
-        var uri = source.GetNameInfo(X509NameType.UrlName, false);
-
-        var dns = new HashSet<string>();
-
-        if (!string.IsNullOrWhiteSpace(dns1))
-        {
-            if (Uri.CheckHostName(dns1) != UriHostNameType.Unknown)
-                dns.Add(dns1);
-        }
-
         var result = new X509CertJson
         {
-            NotBefore = source.NotBefore,
-            NotAfter = source.NotAfter,
-            DnsNames = dns.Count > 0 ? dns.ToArray() : null,
-            EmailAddresses = string.IsNullOrWhiteSpace(email) ? null : [email],
+            NotBefore = source.NotBefore.ToUniversalTime(),
+            NotAfter = source.NotAfter.ToUniversalTime(),
             Issuer = X500DnJson.ToJson(source.IssuerName),
             Subject = X500DnJson.ToJson(source.SubjectName),
             Version = source.Version,
-            SerialNumber = source.GetSerialNumberString(),
+            SerialNumber = source.SerialNumberBytes.ToArray().ToJson(),
             Signature = Convert.ToBase64String(source.GetX509Signature()),
             Raw = Convert.ToBase64String(source.RawData),
             RawSubject = Convert.ToBase64String(source.SubjectName.RawData),
             RawIssuer = Convert.ToBase64String(source.IssuerName.RawData),
             Thumbprint = source.Thumbprint,
-            UriStrings = string.IsNullOrWhiteSpace(uri) ? null : [uri],
         };
 
         static int MapKeyUsage(X509KeyUsageFlags kuFlags)
@@ -129,7 +115,7 @@ internal record X509CertJson
             {
                 Critical = ext.Critical,
                 Value = Convert.ToBase64String(ext.RawData),
-                Id = ext.Oid?.ToIntSet(),
+                Id = ext.Oid.ToIntArray(),
             };
         }
 
@@ -139,8 +125,8 @@ internal record X509CertJson
             {
                 case X509BasicConstraintsExtension bce:
                     result.IsCa = bce.CertificateAuthority;
-                    result.MaxPathLenZero = bce.HasPathLengthConstraint;
-                    result.MaxPathLen = bce.PathLengthConstraint;
+                    result.MaxPathLen = bce.HasPathLengthConstraint ? bce.PathLengthConstraint : -1;
+                    result.MaxPathLenZero = result.MaxPathLen == 0;
                     break;
 
                 case X509KeyUsageExtension kue:
@@ -159,9 +145,53 @@ internal record X509CertJson
                     break;
             }
 
+            if (ext.Oid?.Value == "2.5.29.17")
+                result.ReadAlternativeNames(ext.RawData);
+
+            result.Extensions ??= [];
             result.Extensions.Add(MapExtension(ext));
         }
 
         return result;
+    }
+
+    // X509Certificate2.GetNameInfo returns only the first name and falls back to the subject.
+    private void ReadAlternativeNames(byte[] extension)
+    {
+        const int email = 1;
+        const int dns = 2;
+        const int uri = 6;
+
+        var names = new AsnReader(extension, AsnEncodingRules.BER).ReadSequence();
+
+        while (names.HasData)
+        {
+            var (tag, content) = names.ReadAnyValue();
+
+            if (tag.TagClass != TagClass.ContextSpecific)
+                continue;
+
+            switch (tag.TagValue)
+            {
+                case email:
+                    (EmailAddresses ??= []).Add(Encoding.ASCII.GetString(content.Span));
+                    break;
+
+                case dns:
+                    (DnsNames ??= []).Add(Encoding.ASCII.GetString(content.Span));
+                    break;
+
+                case uri:
+                    (UriStrings ??= []).Add(NormalizeUri(Encoding.ASCII.GetString(content.Span)));
+                    break;
+            }
+        }
+    }
+
+    // Go returns scheme in lower case.
+    private static string NormalizeUri(string uri)
+    {
+        var schemeLength = uri.IndexOf(':');
+        return schemeLength < 0 ? uri : string.Concat(uri[..schemeLength].ToLowerInvariant(), uri.AsSpan(schemeLength));
     }
 }

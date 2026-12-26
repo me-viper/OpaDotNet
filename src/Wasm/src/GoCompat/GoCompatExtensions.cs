@@ -1,4 +1,5 @@
 using System.Formats.Asn1;
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 
@@ -11,7 +12,25 @@ internal static class GoCompatExtensions
         return num == null ? null : new BigIntJson(new(num, true, true));
     }
 
-    public static HashSet<int>? ToIntSet(this Oid? oid) => oid?.Value?.Split('.').Select(int.Parse).ToHashSet();
+    // Go doesn't support OID components which don't fit into int32 either.
+    public static int[]? ToIntArray(this Oid? oid) => oid?.Value == null ? null : ParseOid(oid.Value);
+
+    public static int[] ParseOid(string oid) => oid.Split('.')
+        .Select(p => int.TryParse(p, NumberStyles.None, CultureInfo.InvariantCulture, out var result)
+                ? result
+                : throw new FormatException($"Unsupported OID '{oid}'")
+            )
+        .ToArray();
+
+    /// <summary>
+    /// Reads next value of any type.
+    /// </summary>
+    public static (Asn1Tag Tag, ReadOnlyMemory<byte> Content) ReadAnyValue(this AsnReader reader)
+    {
+        var value = reader.ReadEncodedValue();
+        var tag = AsnDecoder.ReadEncodedValue(value.Span, reader.RuleSet, out var offset, out var length, out _);
+        return (tag, value.Slice(offset, length));
+    }
 
     public static byte[] GetX509Signature(this X509Certificate2 certificate)
     {

@@ -14,6 +14,15 @@
   * Support trust anchors which are not self-signed, unless the chain has name constraints
 * **Breaking:** Fix `crypto.x509.parse_certificates` and `crypto.x509.parse_and_verify_certificates` to support DER
   certificate chains and to reject PEM blocks other than `CERTIFICATE`
+* **Breaking:** Fix certificate fields returned by `crypto.x509.*` to match OPA:
+  * Return all DNS names, email addresses and URIs and never take them from the subject
+  * Return `SerialNumber` as a number and `NotBefore` and `NotAfter` in UTC
+  * Return subject and issuer names in the original order including multivalued and unknown ones, rename `Id` to
+    `Type` in `Names`
+  * Return OIDs without dropping repeated components
+  * Fix `MaxPathLen` and `MaxPathLenZero`
+* **Breaking:** Fix `crypto.parse_private_keys`, `crypto.x509.parse_keypair` and `crypto.x509.parse_rsa_private_key` to
+  return numbers without rounding and with the same RSA private exponent as in the key
 
 ### OpaDotNet.Extensions.AspNetCore v4.0.1
 
