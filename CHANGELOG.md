@@ -1,5 +1,27 @@
 # Changelog
 
+## OpaDotNet 2026.2.3
+
+### OpaDotNet.Wasm v4.0.1
+
+* **Breaking:** Remove net8.0 and net9.0 support
+
+### OpaDotNet.Extensions.AspNetCore v4.0.1
+
+* **Breaking:** Remove net8.0 and net9.0 support
+
+### OpaDotNet.Compilation.Abstractions v3.0.0
+
+* **Breaking:** Remove net8.0 and net9.0 support
+
+### OpaDotNet.Compilation.Cli v3.0.0
+
+* **Breaking:** Remove net8.0 and net9.0 support
+
+### OpaDotNet.Compilation.Interop v3.0.0
+
+* **Breaking:** Remove net8.0 and net9.0 support
+
 ## OpaDotNet 2026.2.2
 
 ### OpaDotNet.Wasm v3.3.0

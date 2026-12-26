@@ -108,12 +108,8 @@ public partial class DefaultOpaImportsAbi
 
             if (!IsRawPem(decodedBytes))
             {
-#if NET9_0_OR_GREATER
                 var cert = X509CertificateLoader.LoadCertificate(decodedBytes);
                 chain.Add(cert);
-#else
-                chain.Import(decodedBytes);
-#endif
             }
             else
             {

@@ -1,7 +1,5 @@
-﻿#if NET9_0_OR_GREATER
+﻿using System.Buffers.Binary;
 using System.Buffers.Text;
-#endif
-using System.Buffers.Binary;
 using System.Diagnostics;
 using System.Globalization;
 using System.Reflection;
@@ -212,15 +210,7 @@ public partial class DefaultOpaImportsAbi
 
     private static byte[] Base64UrlDecode(string x)
     {
-#if NET9_0_OR_GREATER
         return Base64Url.DecodeFromChars(x);
-#else
-        var s = x.PadRight(x.Length + (4 - x.Length % 4) % 4, '=')
-            .Replace('-', '+')
-            .Replace('_', '/');
-
-        return Convert.FromBase64String(s);
-#endif
     }
 
     private static string HexEncode(string x)

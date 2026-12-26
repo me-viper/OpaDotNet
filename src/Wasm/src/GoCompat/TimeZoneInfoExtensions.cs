@@ -69,7 +69,6 @@ internal static class TimeZoneInfoExtensions
 
     public static TimeSpan FindSystemTimeZoneUtcOffset(string zoneId)
     {
-#if NET8_0_OR_GREATER
         if (ZoneAbbreviations.TryGetValue(zoneId, out var abbr))
             zoneId = abbr;
 
@@ -77,12 +76,6 @@ internal static class TimeZoneInfoExtensions
             return result.BaseUtcOffset;
 
         throw new TimeZoneNotFoundException($"The time zone ID '{zoneId}' was not found on the local computer.");
-#else
-        if (ZoneAbbreviations.TryGetValue(zoneId, out var abbr))
-            zoneId = abbr;
-
-        return TimeZoneInfo.FindSystemTimeZoneById(zoneId).BaseUtcOffset;
-#endif
     }
 
     public static TimeZoneInfo FindSystemTimeZoneByIdOrAbbr(string zoneId)
@@ -90,7 +83,6 @@ internal static class TimeZoneInfoExtensions
         if (string.Equals(zoneId, string.Empty, StringComparison.Ordinal))
             return TimeZoneInfo.Utc;
 
-#if NET8_0_OR_GREATER
         TimeZoneInfo? result;
 
         if (TimeZoneInfo.TryFindSystemTimeZoneById(zoneId, out result))
@@ -100,18 +92,5 @@ internal static class TimeZoneInfoExtensions
             return result;
 
         throw new TimeZoneNotFoundException($"The time zone ID '{zoneId}' was not found on the local computer.");
-#else
-        try
-        {
-            return TimeZoneInfo.FindSystemTimeZoneById(zoneId);
-        }
-        catch (TimeZoneNotFoundException)
-        {
-            if (TryLookupAbbr(zoneId, out var result))
-                return result;
-
-            throw;
-        }
-#endif
     }
 }

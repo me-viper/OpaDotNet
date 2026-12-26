@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 .NET SDK for evaluating WebAssembly-compiled [Open Policy Agent](https://www.openpolicyagent.org/) (OPA/Rego) policies
 in-process, plus tooling to compile `.rego` sources into `.wasm` bundles and an ASP.NET Core authorization integration.
-Multi-targets `net11.0;net10.0;net9.0;net8.0`.
+Multi-targets `net11.0;net10.0`.
 
 ## Solution layout
 
@@ -109,7 +109,7 @@ tiers of them — don't confuse the two:
   *next* release-train version.
 - **Per-package `version.json`** (`src/Wasm/version.json`, `src/Compilation/version.json`,
   `src/Compilation.Abstractions/version.json`, `src/Extensions.AspNetCore/version.json`) each declare their own
-  independent `major.minor` (e.g. Wasm is `3.2-preview`) — this is the actual NuGet package version.
+  independent `major.minor` (e.g. Wasm is `4.0-preview`) — this is the actual NuGet package version.
   `pathFilters` scopes git-height calculation (the patch number) to commits touching that package's `src/`, so the
   patch component auto-increments only when that package actually changes. A package's filters also list the `src/` of
   its in-repo dependencies, so its patch moves whenever those change too:
@@ -156,7 +156,7 @@ Practical rules:
   disposed correctly.
 - Async methods must have an `Async` suffix (enforced as a warning via a `dotnet_naming_rule`).
 - If lambda delegate accepts single argument call it `p`.
-- Code that exists only on some target frameworks (e.g. `#if NET9_0_OR_GREATER` around `Base64Url`) needs its
+- Code that exists only on some target frameworks (e.g. inside `#if NET11_0_OR_GREATER`) needs its
   `using` wrapped in the same `#if`. `jb cleanupcode` analyzes one target framework and deletes usings that look
   unused there, which breaks the build for the others. After running it, build all target frameworks
   (`dotnet build -c Release`), not just one.

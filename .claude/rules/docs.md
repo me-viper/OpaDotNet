@@ -8,8 +8,8 @@ paths:
 ## Layout
 
 - `docfx.json` — DocFX config. API metadata is extracted from the `OpaDotNet*.dll`s in the **snippets build output**
-  (`snippets/artifacts/bin/**/debug_net8.0/`), not from `src/` directly, so `docs/snippets` must be built
-  (`dotnet build -f net8.0 ./docs/snippets/Snippets.csproj`) before running `docfx docs/docfx.json`.
+  (`snippets/artifacts/bin/**/debug_net10.0/`), not from `src/` directly, so `docs/snippets` must be built
+  (`dotnet build -f net10.0 ./docs/snippets/Snippets.csproj`) before running `docfx docs/docfx.json`.
 - `toc.yml` — top nav (`Docs` → `articles/`, `Api` → `api/`).
 - `articles/` — hand-written guide. `articles/toc.yml` is the sidebar: entries without `href` are section headers
   (OPA Compatibility, Evaluation, Compilation, Reference). Adding a new article means adding it to `articles/toc.yml`,

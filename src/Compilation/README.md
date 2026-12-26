@@ -72,7 +72,7 @@ using var bundleStream = await compiler.CompileFile("example.rego", new[] { "exa
 ### Prerequisites
 
 - go lang v1.20
-- dotnet SDK 7.0
+- dotnet SDK 11.0
 - opa cli
 
 #### Linux (WSL)

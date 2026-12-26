@@ -96,11 +96,7 @@ public abstract class PathPolicySource : OpaPolicySource
     {
         await base.StopAsync(cancellationToken).ConfigureAwait(false);
 
-#if NET8_0_OR_GREATER
         await _cancellationTokenSource.CancelAsync().ConfigureAwait(false);
-#else
-        _cancellationTokenSource.Cancel();
-#endif
 
         Logger.ServiceStopped();
     }

@@ -9,22 +9,12 @@ namespace OpaDotNet.Extensions.AspNetCore.Tests;
 
 internal class TestAuthenticationSchemeHandler : AuthenticationHandler<AuthenticationSchemeOptions>
 {
-#if NET8_0_OR_GREATER
     public TestAuthenticationSchemeHandler(
         IOptionsMonitor<AuthenticationSchemeOptions> options,
         ILoggerFactory logger,
         UrlEncoder encoder) : base(options, logger, encoder)
     {
     }
-#else
-    public TestAuthenticationSchemeHandler(
-        IOptionsMonitor<AuthenticationSchemeOptions> options,
-        ILoggerFactory logger,
-        UrlEncoder encoder,
-        ISystemClock clock) : base(options, logger, encoder, clock)
-    {
-    }
-#endif
 
     protected override Task<AuthenticateResult> HandleAuthenticateAsync()
     {

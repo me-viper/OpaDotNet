@@ -61,7 +61,7 @@ All sections empty and the header matching go.mod means the list is current — 
 
 ```pwsh
 dotnet run "$HOME/.claude/skills/prettify-markdown-tables/PrettifyMarkdownTables.cs" -- docs/articles/Builtins.md
-dotnet build -f net8.0 ./docs/snippets/Snippets.csproj; docfx docs/docfx.json   # expect 0 warnings
+dotnet build -f net10.0 ./docs/snippets/Snippets.csproj; docfx docs/docfx.json   # expect 0 warnings
 ./.claude/skills/update-builtins/check-builtins.ps1 -CheckLinks                    # confirm sections are empty
 ```
 
