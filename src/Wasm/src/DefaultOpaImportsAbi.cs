@@ -218,6 +218,8 @@ public partial class DefaultOpaImportsAbi : IOpaImportsAbi
                 "crypto.hmac.sha1" => HmacSha1(arg1.As<string>(), arg2.As<string>()),
                 "crypto.hmac.sha256" => HmacSha256(arg1.As<string>(), arg2.As<string>()),
                 "crypto.hmac.sha512" => HmacSha512(arg1.As<string>(), arg2.As<string>()),
+                "crypto.x509.parse_and_verify_certificates_with_options" =>
+                    X509ParseAndVerifyCertificatesWithOptions(arg1.As<string>(), arg2.RawJson),
                 "crypto.x509.parse_keypair" => X509ParseKeypair(arg1.As<string>(), arg2.As<string>()),
                 "regex.split" => RegexSplit(arg1.As<string>(), arg2.As<string>()),
                 "net.cidr_contains_matches" => CidrContainsMatches(arg1.Raw, arg2.Raw, context.JsonSerializerOptions),

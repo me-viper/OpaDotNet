@@ -276,30 +276,180 @@ public sealed class SdkCryptoVerifyTests : SdkTestBase, IDisposable
         await AssertInvalidAsync(certs);
     }
 
+    [Theory]
+    [InlineData("{}", ServerAuth, true)]
+    [InlineData("{}", ClientAuth, false)]
+    [InlineData("""{"KeyUsages": []}""", ServerAuth, true)]
+    [InlineData("""{"KeyUsages": []}""", ClientAuth, false)]
+    [InlineData("""{"KeyUsages": [1]}""", ClientAuth, false)]
+    [InlineData("""{"KeyUsages": ["KeyUsageClientAuth"]}""", ClientAuth, true)]
+    [InlineData("""{"KeyUsages": {"KeyUsageClientAuth"}}""", ClientAuth, true)]
+    [InlineData("""{"KeyUsages": ["KeyUsageClientAuth"]}""", ServerAuth, false)]
+    [InlineData("""{"KeyUsages": ["KeyUsageServerAuth", "KeyUsageClientAuth"]}""", ClientAuth, true)]
+    [InlineData("""{"KeyUsages": ["KeyUsageCodeSigning"]}""", "1.3.6.1.5.5.7.3.3", true)]
+    [InlineData("""{"KeyUsages": ["KeyUsageCodeSigning"]}""", AnyUsage, true)]
+    [InlineData("""{"KeyUsages": ["KeyUsageAny"]}""", ClientAuth, true)]
+    [InlineData("""{"KeyUsages": ["KeyUsageAny"]}""", "1.2.3.4", true)]
+    public async Task KeyUsagesOptionAsync(string options, string leafUsage, bool isValid)
+    {
+        var leaf = Issue("Leaf", _intermediate, usages: [leafUsage]);
+        var certs = Pem(_root, _intermediate, leaf);
+
+        if (isValid)
+            await AssertValidWithOptionsAsync(certs, options, "Leaf", "Intermediate", "Root");
+        else
+            await AssertInvalidAsync(certs, options);
+    }
+
+    [Fact]
+    public async Task KeyUsagesOptionRequiresSameUsageInWholeChainAsync()
+    {
+        var intermediate = Issue("ClientIntermediate", _root, isCa: true, usages: [ClientAuth]);
+        var leaf = Issue("Leaf", intermediate, usages: [ServerAuth]);
+
+        await AssertInvalidAsync(
+            Pem(_root, intermediate, leaf),
+            """{"KeyUsages": ["KeyUsageServerAuth", "KeyUsageClientAuth"]}"""
+            );
+    }
+
+    [Theory]
+    [InlineData("", true)]
+    [InlineData("a.test", true)]
+    [InlineData("A.TEST", true)]
+    [InlineData("a.test.", true)]
+    [InlineData("\\\"a.test\\\"", true)]
+    [InlineData("www.b.test", true)]
+    [InlineData("b.test", false)]
+    [InlineData("x.www.b.test", false)]
+    [InlineData("*.b.test", true)]
+    [InlineData("*.a.test", false)]
+    [InlineData("other.test", false)]
+    [InlineData("Leaf", false)]
+    [InlineData("å.test", false)]
+    [InlineData("10.0.0.1", true)]
+    [InlineData("[10.0.0.1]", true)]
+    [InlineData("::ffff:10.0.0.1", true)]
+    [InlineData("10.0.0.2", false)]
+    [InlineData("10.1", false)]
+    [InlineData("[2001:DB8::1]", true)]
+    [InlineData("2001:db8::1%eth0", true)]
+    [InlineData("2001:db8::1%", false)]
+    [InlineData("10.0.0.1%eth0", false)]
+    [InlineData("2001:db8::2", false)]
+    public async Task DnsNameOptionAsync(string name, bool isValid)
+    {
+        var builder = new SubjectAlternativeNameBuilder();
+        builder.AddDnsName("a.test");
+        builder.AddDnsName("*.b.test");
+        builder.AddIpAddress(IPAddress.Parse("10.0.0.1"));
+        builder.AddIpAddress(IPAddress.Parse("2001:db8::1"));
+
+        var certs = Pem(_root, _intermediate, Issue("Leaf", _intermediate, extension: builder.Build()));
+        var options = $$"""{"DNSName": "{{name}}"}""";
+
+        if (isValid)
+            await AssertValidWithOptionsAsync(certs, options, "Leaf", "Intermediate", "Root");
+        else
+            await AssertInvalidAsync(certs, options);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CurrentTimeOptionAsync(bool isSelfSignedAnchor)
+    {
+        var expired = Issue("Leaf", _intermediate, notAfter: DateTimeOffset.UtcNow.AddDays(-5));
+        var certs = isSelfSignedAnchor ? Pem(_root, _intermediate, expired) : Pem(_intermediate, expired);
+        string[] names = isSelfSignedAnchor ? ["Leaf", "Intermediate", "Root"] : ["Leaf", "Intermediate"];
+
+        await AssertInvalidAsync(certs, "{}");
+        await AssertInvalidAsync(certs, """{"CurrentTime": 0}""");
+        await AssertInvalidAsync(certs, At(expired.Cert.NotBefore.AddMinutes(-1)));
+        await AssertValidWithOptionsAsync(certs, At(expired.Cert.NotBefore.AddMinutes(1)), names);
+        await AssertValidWithOptionsAsync(certs, At(expired.Cert.NotAfter.AddMinutes(-1)), names);
+        await AssertInvalidAsync(certs, At(expired.Cert.NotAfter.AddMinutes(1)));
+
+        static string At(DateTime time)
+            => $$"""{"CurrentTime": {{(time.ToUniversalTime() - DateTime.UnixEpoch).Ticks * TimeSpan.NanosecondsPerTick}}}""";
+    }
+
+    [Fact]
+    public async Task CombinedOptionsAsync()
+    {
+        var leaf = Issue("Leaf", _intermediate, usages: [ClientAuth], extension: DnsName("a.test"));
+        var certs = Pem(_root, _intermediate, leaf);
+
+        await AssertValidWithOptionsAsync(
+            certs,
+            """
+            {
+                "DNSName": "a.test",
+                "KeyUsages": ["KeyUsageClientAuth"],
+                "CurrentTime": time.now_ns(),
+                "MaxConstraintComparisons": 1
+            }
+            """,
+            "Leaf",
+            "Intermediate",
+            "Root"
+            );
+
+        await AssertInvalidAsync(certs, """{"DNSName": "b.test", "KeyUsages": ["KeyUsageClientAuth"]}""");
+    }
+
+    [Theory]
+    [InlineData("""{"Unknown": 1}""", "invalid key option")]
+    [InlineData("""{"dnsname": "a.test"}""", "invalid key option")]
+    [InlineData("""{"DNSName": 1}""", "'DNSName' should be a string")]
+    [InlineData("""{"DNSName": null}""", "'DNSName' should be a string")]
+    [InlineData("""{"CurrentTime": "1"}""", "'CurrentTime' should be a number")]
+    [InlineData("""{"CurrentTime": 1.5}""", "'CurrentTime' should be a valid int64 number")]
+    [InlineData("""{"MaxConstraintComparisons": true}""", "'MaxConstraintComparisons' should be a number")]
+    [InlineData("""{"KeyUsages": "KeyUsageAny"}""", "'KeyUsages' should be an Array or Set")]
+    [InlineData("""{"KeyUsages": ["KeyUsageAny", "Bad", "Worse"]}""", "invalid entries for 'KeyUsages' found: [Bad Worse]")]
+    public async Task InvalidOptionsAsync(string options, string expectedError)
+    {
+        var certs = Pem(_root, _intermediate, Issue("Leaf", _intermediate));
+
+        var ex = await Assert.ThrowsAsync<OpaBuiltinException>(() => VerifyAsync(certs, options));
+        Assert.Contains(expectedError, ex.Message);
+
+        // Options are not validated if certificates are malformed.
+        await AssertInvalidAsync("nope!", options);
+    }
+
     private record VerifyResult(bool Valid, string[] Names);
 
-    private async Task AssertValidAsync(string certs, params string[] expectedNames)
+    private Task AssertValidAsync(string certs, params string[] expectedNames)
+        => AssertValidWithOptionsAsync(certs, null, expectedNames);
+
+    private async Task AssertValidWithOptionsAsync(string certs, string? options, params string[] expectedNames)
     {
-        var result = await VerifyAsync(certs);
+        var result = await VerifyAsync(certs, options);
 
         Assert.True(result.Valid);
         Assert.Equal(expectedNames, result.Names);
     }
 
-    private async Task AssertInvalidAsync(string certs)
+    private async Task AssertInvalidAsync(string certs, string? options = null)
     {
-        var result = await VerifyAsync(certs);
+        var result = await VerifyAsync(certs, options);
 
         Assert.False(result.Valid);
         Assert.Empty(result.Names);
     }
 
-    private async Task<VerifyResult> VerifyAsync(string certs)
+    private async Task<VerifyResult> VerifyAsync(string certs, string? options = null)
     {
+        var call = options == null
+            ? $"parse_and_verify_certificates(`{certs}`)"
+            : $"parse_and_verify_certificates_with_options(`{certs}`, {options})";
+
         var src = $$"""
             import rego.v1
 
-            result := crypto.x509.parse_and_verify_certificates(`{{certs}}`)
+            result := crypto.x509.{{call}}
             valid := result[0]
             names := [c.Subject.CommonName | some c in result[1]]
             """;

@@ -5,6 +5,7 @@
 ### OpaDotNet.Wasm v4.0.1
 
 * **Breaking:** Remove net8.0 and net9.0 support
+* Implement `crypto.x509.parse_and_verify_certificates_with_options`
 * **Breaking:** Fix `crypto.x509.parse_and_verify_certificates` to match OPA:
   * Reject certificates which don't allow server authentication and certificates signed with MD5 or SHA-1
   * Never download missing intermediate certificates or use ones from the operating system store

@@ -3,6 +3,7 @@ using System.Formats.Asn1;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
+using System.Text.Json.Nodes;
 
 using Microsoft.IdentityModel.Tokens;
 
@@ -73,13 +74,25 @@ public partial class DefaultOpaImportsAbi
     internal record CertValidationResult(bool IsValid, X509CertJson[] Cert);
 
     private static object[] X509ParseAndVerifyCertificates(string certs)
+        => X509ParseAndVerifyCertificates(certs, () => X509VerifyOptions.Default);
+
+    private static object[] X509ParseAndVerifyCertificatesWithOptions(string certs, JsonNode? options)
+    {
+        if (options is not JsonObject optionsObject)
+            throw new OpaBuiltinException(OpaBuiltinException.Type, "Verification options should be an object");
+
+        return X509ParseAndVerifyCertificates(certs, () => X509VerifyOptions.Parse(optionsObject));
+    }
+
+    // Like in OPA, options are not validated if certificates are malformed.
+    private static object[] X509ParseAndVerifyCertificates(string certs, Func<X509VerifyOptions> getOptions)
     {
         X509Certificate2Collection? parsed = null;
 
         try
         {
             parsed = X509ParseInternal(certs);
-            var chain = X509Verify(parsed);
+            var chain = X509Verify(parsed, getOptions());
 
             if (chain != null)
                 return [true, chain.Select(X509CertJson.ToJson).ToArray()];
@@ -175,17 +188,24 @@ public partial class DefaultOpaImportsAbi
     /// everything in between are intermediates.
     /// </summary>
     /// <returns>Verified chain starting from the leaf or <c>null</c> if verification fails.</returns>
-    private static List<X509Certificate2>? X509Verify(X509Certificate2Collection certs)
+    private static List<X509Certificate2>? X509Verify(X509Certificate2Collection certs, X509VerifyOptions options)
     {
         if (certs.Count <= 1)
             return null;
 
         var anchor = certs[0];
+        var leaf = certs[^1];
+
+        if (!string.IsNullOrEmpty(options.DnsName) && !leaf.MatchesGoHostname(options.DnsName))
+            return null;
+
+        var now = options.CurrentTime ?? DateTime.UtcNow;
 
         using var validator = new X509Chain();
 
         validator.ChainPolicy.TrustMode = X509ChainTrustMode.CustomRootTrust;
         validator.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck;
+        validator.ChainPolicy.VerificationTime = now.ToLocalTime();
 
         // Certificates are not trusted, so they must not be able to trigger network requests.
         validator.ChainPolicy.DisableCertificateDownloads = true;
@@ -205,7 +225,7 @@ public partial class DefaultOpaImportsAbi
             validator.ChainPolicy.VerificationFlags = X509VerificationFlags.AllowUnknownCertificateAuthority;
         }
 
-        if (!validator.Build(certs[^1]))
+        if (!validator.Build(leaf))
             return null;
 
         var chain = BuildVerifiedChain(validator, certs);
@@ -218,8 +238,6 @@ public partial class DefaultOpaImportsAbi
             return null;
 
         // OpenSSL doesn't check validity period of the trust anchor which is not self-signed.
-        var now = DateTime.UtcNow;
-
         if (!chain.All(p => p.NotBefore.ToUniversalTime() <= now && now <= p.NotAfter.ToUniversalTime()))
             return null;
 
@@ -227,7 +245,7 @@ public partial class DefaultOpaImportsAbi
         if (!chain.Take(chain.Count - 1).All(HasSecureSignatureAlgorithm))
             return null;
 
-        return chain.All(AllowsServerAuth) ? chain : null;
+        return AllowsAnyKeyUsage(chain, options.KeyUsages) ? chain : null;
     }
 
     /// <summary>
@@ -306,14 +324,30 @@ public partial class DefaultOpaImportsAbi
         return parameters.ReadSequence(hashTag).ReadSequence().ReadObjectIdentifier();
     }
 
-    private static bool AllowsServerAuth(X509Certificate2 cert)
+    /// <summary>
+    /// Checks that at least one of the requested usages is allowed by every certificate in the chain.
+    /// </summary>
+    private static bool AllowsAnyKeyUsage(List<X509Certificate2> chain, IReadOnlyCollection<string> keyUsages)
     {
-        const string anyUsage = "2.5.29.37.0";
-        const string serverAuth = "1.3.6.1.5.5.7.3.1";
+        if (keyUsages.Contains(X509VerifyOptions.AnyKeyUsage))
+            return true;
 
-        return cert.Extensions
-            .OfType<X509EnhancedKeyUsageExtension>()
-            .All(p => p.EnhancedKeyUsages.Count == 0 || p.EnhancedKeyUsages.Cast<Oid>().Any(oid => oid.Value is anyUsage or serverAuth));
+        var remaining = new HashSet<string>(keyUsages);
+
+        foreach (var cert in chain)
+        {
+            var allowed = cert.Extensions
+                .OfType<X509EnhancedKeyUsageExtension>()
+                .SelectMany(p => p.EnhancedKeyUsages.Cast<Oid>())
+                .Select(p => p.Value)
+                .ToHashSet();
+
+            // Certificate without extended key usages is good for any of them.
+            if (allowed.Count > 0 && !allowed.Contains(X509VerifyOptions.AnyKeyUsage))
+                remaining.RemoveWhere(p => !allowed.Contains(p));
+        }
+
+        return remaining.Count > 0;
     }
 
     private static JsonWebKey X509ParseRsaPrivateKey(string pem)
