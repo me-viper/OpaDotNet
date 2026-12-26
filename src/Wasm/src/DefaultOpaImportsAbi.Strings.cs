@@ -59,41 +59,14 @@ public partial class DefaultOpaImportsAbi
         }
     }
 
-    private static object? FormatString(JsonNode? node, JsonSerializerOptions options)
+    private static string FormatString(JsonNode? node, JsonSerializerOptions options)
     {
-        if (node == null)
-            return null;
-
-        if (node is JsonValue jv)
-            return jv.ToJsonString(options).Trim('"');
-
-        if (node is JsonArray ja)
+        return node?.GetValueKind() switch
         {
-            if (ja.IsRegoSet())
-            {
-                if (!ja.TryGetRegoSetArray(out var setAr))
-                    return null;
-
-                var setStr = new List<string?>(setAr.Count);
-
-                foreach (var el in setAr)
-                    setStr.Add(el?.ToJsonString(options));
-
-                return $"{{{string.Join(", ", setStr)}}}";
-            }
-
-            var arStr = new List<string?>(ja.Count);
-
-            foreach (var el in ja)
-                arStr.Add(el?.ToJsonString(options));
-
-            return $"[{string.Join(", ", arStr)}]";
-        }
-
-        if (node is JsonObject jo)
-            return jo.ToJsonString(options);
-
-        return null;
+            JsonValueKind.String => node.GetValue<string>(),
+            JsonValueKind.Number or JsonValueKind.True or JsonValueKind.False => node.ToJsonString(options),
+            _ => RegoValueFormatter.Format(node),
+        };
     }
 
     private static IReadOnlyDictionary<char, Func<JsonNode?, JsonSerializerOptions, (object?, char)>> _formats =
@@ -161,7 +134,8 @@ public partial class DefaultOpaImportsAbi
                 i++;
             }
 
-            var width = -1;
+            // Zero means there is no padding.
+            var width = 0;
 
             if (widthIndex >= 0)
                 width = int.Parse(widthChars[.. (widthIndex + 1)]);
@@ -190,7 +164,7 @@ public partial class DefaultOpaImportsAbi
 
             var (value, fmt) = val(ja[valueIndex], options);
 
-            if (precision < 0 && width < 0 && fmt is 'f' or 'F' or 'e' or 'E' or 'g' or 'G')
+            if (precision < 0 && widthIndex < 0 && fmt is 'f' or 'F' or 'e' or 'E' or 'g' or 'G')
             {
                 // It seems rego takes precision 6 by default.
                 precision = 6;

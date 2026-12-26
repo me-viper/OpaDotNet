@@ -270,30 +270,24 @@ public partial class DefaultOpaImportsAbi
         return result;
     }
 
+    // Port of https://pkg.go.dev/net/url#QueryEscape. Dotnet methods have different set of characters to escape.
     private static string UrlQueryEncode(string x)
     {
-        Span<char> s = HttpUtility.UrlEncode(x).ToCharArray();
+        var result = new StringBuilder(x.Length);
 
-        for (var i = 0; i < s.Length; i++)
+        foreach (var b in Encoding.UTF8.GetBytes(x))
         {
-            if (s[i] != '%')
-                continue;
+            var c = (char)b;
 
-            if (i + 3 >= s.Length)
-                continue;
-
-            i++;
-
-            for (var j = 1; j < 3; j++)
-            {
-                s[i] = char.ToUpperInvariant(s[i]);
-                i++;
-            }
-
-            i--;
+            if (char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or '.' or '~')
+                result.Append(c);
+            else if (c == ' ')
+                result.Append('+');
+            else
+                result.Append('%').Append(b.ToString("X2", CultureInfo.InvariantCulture));
         }
 
-        return s.ToString();
+        return result.ToString();
     }
 
     private static string? UrlQueryEncodeObject(JsonNode? obj)

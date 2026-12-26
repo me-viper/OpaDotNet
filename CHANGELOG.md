@@ -38,6 +38,10 @@
 * **Breaking:** `crypto.x509.*` reject certificates and certificate requests with malformed or duplicate extensions and
   malformed or unsupported public keys
 * Fix evaluation failing if a built-in accepts or returns a string ending with a backslash
+* **Breaking:** Fix `sprintf` to format strings, `null`, arrays, objects and sets like OPA: strings are neither escaped nor
+  stripped of quotes, objects and sets are sorted and can be nested
+* Fix `urlquery.encode` and `urlquery.encode_object` to escape the same characters of values as OPA and always use
+  uppercase hex
 
 ### OpaDotNet.Extensions.AspNetCore v4.0.1
 

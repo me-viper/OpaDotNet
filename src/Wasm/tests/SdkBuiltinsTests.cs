@@ -30,11 +30,9 @@ public class SdkBuiltinsTests(ITestOutputHelper output) : SdkTestBase(output)
         """
         )]
     [InlineData("""sprintf("%s", [{1,2,3}])""", "\"{1, 2, 3}\"")]
-
-    // Not really compatible with how rego formats objects but close enough.
     [InlineData(
         """sprintf("%s", [{"a": 1, "b": "b", "c": true}])""", """
-        "{\"c\":true,\"b\":\"b\",\"a\":1}"
+        "{\"a\": 1, \"b\": \"b\", \"c\": true}"
         """
         )]
     [InlineData("""sprintf("%d", [10])""", "\"10\"")]
@@ -937,6 +935,97 @@ public class SdkBuiltinsTests(ITestOutputHelper output) : SdkTestBase(output)
         Assert.True(result.Assert);
     }
 
+    // Expected values are from OPA v1.22.2.
+    [Theory]
+    [InlineData("""x\\y""", """x\\y""")]
+    [InlineData("""a\\""", """a\\""")]
+    [InlineData("\\\"q\\\"", "\\\"q\\\"")]
+    [InlineData("\\\"", "\\\"")]
+    [InlineData("""a\nb\tc""", """a\nb\tc""")]
+    [InlineData("""\u0001\u2028""", """\u0001\u2028""")]
+    [InlineData("é😀<&>", "é😀<&>")]
+    [InlineData("{0}", "{0}")]
+    [InlineData("", "")]
+    public async Task SprintfStringAsync(string value, string expected)
+    {
+        var actual = await EvaluateInputAsync("[sprintf(\"%s\", [input.v]), sprintf(\"%v\", [input.v])]", $"\"{value}\"");
+
+        AssertJson($"""["{expected}", "{expected}"]""", actual);
+    }
+
+    // Expected values are from OPA v1.22.2.
+    [Theory]
+    [InlineData("input.v", "null", "null")]
+    [InlineData("input.v", "[]", "[]")]
+    [InlineData("input.v", "{}", "{}")]
+    [InlineData("input.v", """[[1, ["a\\"]], null, true, 1.5, ""]""", """[[1, ["a\\"]], null, true, 1.5, ""]""")]
+    [InlineData("input.v", """{"k\"": ["v"], "a": {"z": null, "b": []}}""", """{"a": {"b": [], "z": null}, "k\"": ["v"]}""")]
+    [InlineData("input.v", """["é😀<&>", "\n\u0007\u0001\u007f\u2028\u00a0"]""", """["é😀<&>", "\n\a\x01\x7f\u2028\u00a0"]""")]
+    [InlineData("input.v", "[\"\U000e0001\"]", """["\U000e0001"]""")]
+    [InlineData("{x | some x in input.v}", "[]", "set()")]
+    [InlineData("{x | some x in input.v}", "[2, 1, 10, 1.5, -1]", "{-1, 1, 1.5, 2, 10}")]
+    [InlineData(
+        "{x | some x in input.v}",
+        """[{}, [], "b", "a", 1, true, false, null]""",
+        """{null, false, true, 1, "a", "b", [], {}}"""
+        )]
+    [InlineData("{x | some x in input.v}", "[[2], [1, 5], [1]]", "{[1], [1, 5], [2]}")]
+    [InlineData(
+        "{x | some x in input.v}",
+        """[{"b": 1}, {"a": 2}, {"a": 1, "b": 0}, {"a": 1}]""",
+        """{{"a": 1}, {"a": 1, "b": 0}, {"a": 2}, {"b": 1}}"""
+        )]
+    [InlineData("{x | some x in input.v}", """["😀", "\uffee"]""", """{"￮", "😀"}""")]
+    [InlineData("{\"a\": {x | some x in input.v}, \"b\": [{1}, set()]}", "[1]", """{"a": {1}, "b": [{1}, set()]}""")]
+    public async Task SprintfCollectionAsync(string expression, string value, string expected)
+    {
+        var actual = await EvaluateInputAsync($"[sprintf(\"%s\", [{expression}]), sprintf(\"%v\", [{expression}])]", value);
+
+        Assert.Equal([expected, expected], actual.AsArray().Select(p => p!.GetValue<string>()));
+    }
+
+    [Theory]
+    [InlineData("[%s]", "null", "[null]")]
+    [InlineData("[%3s]", "\"\"", "[   ]")]
+    [InlineData("[%5s]", "\"\\\"q\\\"\"", "[  \"q\"]")]
+    public async Task SprintfPaddingAsync(string format, string value, string expected)
+    {
+        var actual = await EvaluateInputAsync($"sprintf(\"{format}\", [input.v])", value);
+
+        Assert.Equal(expected, actual.GetValue<string>());
+    }
+
+    // Expected values are from OPA v1.22.2.
+    [Theory]
+    [InlineData("a/", "a%2F")]
+    [InlineData("/", "%2F")]
+    [InlineData("a/b/c", "a%2Fb%2Fc")]
+    [InlineData("a%", "a%25")]
+    [InlineData("é", "%C3%A9")]
+    [InlineData("😀", "%F0%9F%98%80")]
+    [InlineData("a b+c", "a+b%2Bc")]
+    [InlineData("AZaz09-_.~", "AZaz09-_.~")]
+    [InlineData("!*()'", "%21%2A%28%29%27")]
+    [InlineData("", "")]
+    public async Task UrlQueryEncodeAsync(string value, string expected)
+    {
+        var json = JsonSerializer.Serialize(value);
+
+        AssertJson(
+            $$"""["{{expected}}", "k={{expected}}", "k={{expected}}&k={{expected}}"]""",
+            await EvaluateInputAsync(
+                """
+                [
+                    urlquery.encode(input.v),
+                    urlquery.encode_object({"k": input.v}),
+                    urlquery.encode_object({"k": [input.v, input.v]}),
+                ]
+                """,
+                json
+                )
+            );
+    }
+
     // Strings ending with a backslash as arguments, results and parts of collections.
     [Theory]
     [InlineData("input.v", """ "a\\" """, """ "a\\" """)]
@@ -952,6 +1041,12 @@ public class SdkBuiltinsTests(ITestOutputHelper output) : SdkTestBase(output)
     [InlineData("yaml.unmarshal(input.v)", """ "'k\\': ['a\\', b]" """, """ {"k\\":["a\\","b"]} """)]
     public async Task TrailingBackslashAsync(string expression, string value, string expected)
     {
+        AssertJson(expected, await EvaluateInputAsync(expression, value));
+    }
+
+    // Evaluates expression with the value available as input.v.
+    private async Task<JsonNode> EvaluateInputAsync(string expression, string value)
+    {
         var src = $"""
             package sdk
             import rego.v1
@@ -960,10 +1055,11 @@ public class SdkBuiltinsTests(ITestOutputHelper output) : SdkTestBase(output)
 
         using var eval = await Build(src, "sdk/r", new WasmPolicyEngineOptions { StrictBuiltinErrors = true });
 
-        var result = JsonNode.Parse(eval.EvaluateRaw($$"""{ "v": {{value}} }""", "sdk/r"));
-
-        Assert.Equal(JsonNode.Parse(expected)!.ToJsonString(), result![0]!["result"]!.ToJsonString());
+        return JsonNode.Parse(eval.EvaluateRaw($$"""{ "v": {{value}} }""", "sdk/r"))![0]!["result"]!;
     }
+
+    private static void AssertJson(string expected, JsonNode? actual)
+        => Assert.Equal(JsonNode.Parse(expected)!.ToJsonString(), actual!.ToJsonString());
 
     [Fact]
     public async Task GraphReachablePaths2()
