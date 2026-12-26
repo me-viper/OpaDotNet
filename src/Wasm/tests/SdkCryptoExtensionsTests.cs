@@ -317,6 +317,14 @@ public class SdkCryptoExtensionsTests(ITestOutputHelper output) : SdkTestBase(ou
     }
 
     [Fact]
+    public async Task TrailingBackslashAsync()
+    {
+        var cert = await ParseCertificateAsync(AlternativeName(1, Encoding.ASCII.GetBytes("a\\")));
+
+        AssertJson("""["a\\"]""", cert["EmailAddresses"]);
+    }
+
+    [Fact]
     public async Task DuplicateExtensionAsync()
         => await AssertMalformedAsync(Extension("1.2.3", "0500"), Extension("1.2.3", "0500"));
 

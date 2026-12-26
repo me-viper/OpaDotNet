@@ -37,6 +37,7 @@
 * Return the whole certificate chain and `Leaf` from `crypto.x509.parse_keypair`
 * **Breaking:** `crypto.x509.*` reject certificates and certificate requests with malformed or duplicate extensions and
   malformed or unsupported public keys
+* Fix evaluation failing if a built-in accepts or returns a string ending with a backslash
 
 ### OpaDotNet.Extensions.AspNetCore v4.0.1
 

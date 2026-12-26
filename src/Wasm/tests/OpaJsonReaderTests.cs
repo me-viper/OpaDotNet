@@ -327,10 +327,61 @@ public class OpaJsonReaderTests
     [InlineData("aaa")]
     [InlineData("aa\nbbb")]
     [InlineData("aa  bbb")]
+    [InlineData("""\\""")]
+    [InlineData("""a\\""")]
+    [InlineData("""\\\\""")]
+    [InlineData("""a\\b""")]
+    [InlineData("""a\"b""")]
+    [InlineData("""a\\\"b""")]
+    [InlineData("a\\\\\\\\\\\"")]
     public void ReadString(string val)
     {
         var reader = new OpaJsonReader($"\"{val}\"");
         AssertJsonReader.Read(reader, AssertJsonReader.String(val));
+    }
+
+    [Fact]
+    public void ReadEscapedBackslashes()
+    {
+        var reader = new OpaJsonReader("""{"a\\":["b\\","c"],"d":{"e\\","f\\"}}""");
+
+        AssertJsonReader.Read(
+            reader,
+            AssertJsonReader.Token(OpaJsonTokenType.ObjectStart),
+            AssertJsonReader.Property("""a\\"""),
+            AssertJsonReader.Token(OpaJsonTokenType.ArrayStart),
+            AssertJsonReader.String("""b\\"""),
+            AssertJsonReader.String("c"),
+            AssertJsonReader.Token(OpaJsonTokenType.ArrayEnd),
+            AssertJsonReader.Property("d"),
+            AssertJsonReader.Token(OpaJsonTokenType.SetStart),
+            AssertJsonReader.String("""e\\"""),
+            AssertJsonReader.String("""f\\"""),
+            AssertJsonReader.Token(OpaJsonTokenType.SetEnd),
+            AssertJsonReader.Token(OpaJsonTokenType.ObjectEnd)
+            );
+    }
+
+    [Theory]
+    [InlineData("\"a")]
+    [InlineData(
+        """
+        "a\"
+        """
+        )]
+    [InlineData(
+        """
+        "a\\\"
+        """
+        )]
+    public void UnterminatedString(string val)
+    {
+        Assert.Throws<InvalidOperationException>(() =>
+            {
+                var reader = new OpaJsonReader(val);
+                reader.Read();
+            }
+            );
     }
 
     [Theory]

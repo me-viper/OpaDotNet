@@ -405,7 +405,8 @@ internal ref struct OpaJsonReader
             {
                 switch (ch)
                 {
-                    case '\\':
+                    // Escaped backslash doesn't escape the next character.
+                    case '\\' when !escaping:
                         escaping = true;
                         break;
                     case '"' when !escaping:

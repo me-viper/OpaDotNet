@@ -937,6 +937,34 @@ public class SdkBuiltinsTests(ITestOutputHelper output) : SdkTestBase(output)
         Assert.True(result.Assert);
     }
 
+    // Strings ending with a backslash as arguments, results and parts of collections.
+    [Theory]
+    [InlineData("input.v", """ "a\\" """, """ "a\\" """)]
+    [InlineData("input.v", """ {"k\\":["a\\","b"]} """, """ {"k\\":["a\\","b"]} """)]
+    [InlineData("urlquery.decode(input.v)", """ "a%5C" """, """ "a\\" """)]
+    [InlineData("object.subset({x | some x in input.v}, {input.v[0]})", """ ["a\\","b\\\\"] """, "true")]
+    [InlineData("object.subset(input.v, [input.v[0]])", """ ["a\\","b\\\\"] """, "true")]
+    [InlineData(
+        "json.patch({\"k\\\\\": input.v}, [{\"op\": \"add\", \"path\": \"/n\", \"value\": input.v[0]}])",
+        """ ["a\\","b\\\\"] """,
+        """ {"k\\":["a\\","b\\\\"],"n":"a\\"} """
+        )]
+    [InlineData("yaml.unmarshal(input.v)", """ "'k\\': ['a\\', b]" """, """ {"k\\":["a\\","b"]} """)]
+    public async Task TrailingBackslashAsync(string expression, string value, string expected)
+    {
+        var src = $"""
+            package sdk
+            import rego.v1
+            r := {expression}
+            """;
+
+        using var eval = await Build(src, "sdk/r", new WasmPolicyEngineOptions { StrictBuiltinErrors = true });
+
+        var result = JsonNode.Parse(eval.EvaluateRaw($$"""{ "v": {{value}} }""", "sdk/r"));
+
+        Assert.Equal(JsonNode.Parse(expected)!.ToJsonString(), result![0]!["result"]!.ToJsonString());
+    }
+
     [Fact]
     public async Task GraphReachablePaths2()
     {
