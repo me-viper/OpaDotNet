@@ -242,12 +242,6 @@ public class SdkCryptoTests(ITestOutputHelper output) : SdkTestBase(output)
     [InlineData(KeyPemEc, true, 1)]
     [InlineData(RsaPrivateKeyPkcs8, false, 1)]
     [InlineData(RsaPrivateKeyPkcs8, true, 1)]
-    [InlineData(KeyEd25519, false, 1, Skip = "dotnet core does not support Ed25519")]
-    [InlineData(KeyEd25519, true, 1, Skip = "dotnet core does not support Ed25519")]
-
-    //  dotnet core does not support Ed25519. Expected result should be 2 keys.
-    [InlineData(PartiallyValidPemString, false, 0)]
-    [InlineData(PartiallyValidPemString, true, 0)]
     [InlineData(InvalidData, false, 0)]
     [InlineData(InvalidData, true, 0)]
     [InlineData(Mixed, false, 1)]
@@ -274,6 +268,22 @@ public class SdkCryptoTests(ITestOutputHelper output) : SdkTestBase(output)
 
         var result = await BuildAndEvaluate(src, new TestCaseResult());
         Assert.True(result.Assert);
+    }
+
+    // Unlike OPA dotnet core does not support Ed25519.
+    [Theory]
+    [InlineData(KeyEd25519, false)]
+    [InlineData(KeyEd25519, true)]
+    [InlineData(PartiallyValidPemString, false)]
+    [InlineData(PartiallyValidPemString, true)]
+    public async Task ParseEd25519PrivateKeysAsync(string keys, bool b64)
+    {
+        var k = b64 ? Convert.ToBase64String(Encoding.UTF8.GetBytes(keys)) : keys;
+
+        var ex = await Assert.ThrowsAsync<OpaBuiltinException>(() => BuildAndEvaluate($"actual := crypto.parse_private_keys(`{k}`)", new TestCaseResult(), true)
+            );
+
+        Assert.Contains("Ed25519 keys are not supported", ex.Message);
     }
 
     [Theory]

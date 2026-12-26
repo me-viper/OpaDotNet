@@ -124,7 +124,7 @@ Below is the list of supported OPA built-in functions as for version v1.22.2 alo
 | [crypto.md5](https://www.openpolicyagent.org/docs/policy-reference/builtins/crypto#builtin-crypto-cryptomd5)                                                                                        | :white_check_mark: | v1.1.0            |
 | [crypto.sha1](https://www.openpolicyagent.org/docs/policy-reference/builtins/crypto#builtin-crypto-cryptosha1)                                                                                      | :white_check_mark: | v1.1.0            |
 | [crypto.sha256](https://www.openpolicyagent.org/docs/policy-reference/builtins/crypto#builtin-crypto-cryptosha256)                                                                                  | :white_check_mark: | v1.1.0            |
-| [crypto.parse_private_keys](https://www.openpolicyagent.org/docs/policy-reference/builtins/crypto#builtin-crypto-cryptoparse_private_keys)                                                          | :white_check_mark: | v2.5.0            |
+| [crypto.parse_private_keys](https://www.openpolicyagent.org/docs/policy-reference/builtins/crypto#builtin-crypto-cryptoparse_private_keys)                                                          | :white_check_mark: | v2.5.0 (*)        |
 | [crypto.x509.parse_and_verify_certificates](https://www.openpolicyagent.org/docs/policy-reference/builtins/crypto#builtin-crypto-cryptox509parse_and_verify_certificates)                           | :white_check_mark: | v2.5.0 (*)        |
 | [crypto.x509.parse_and_verify_certificates_with_options](https://www.openpolicyagent.org/docs/policy-reference/builtins/crypto#builtin-crypto-cryptox509parse_and_verify_certificates_with_options) | :white_check_mark: | v4.0.0 (*)        |
 | [crypto.x509.parse_certificate_request](https://www.openpolicyagent.org/docs/policy-reference/builtins/crypto#builtin-crypto-cryptox509parse_certificate_request)                                   | :white_check_mark: | v2.5.0 (*)        |
@@ -132,7 +132,7 @@ Below is the list of supported OPA built-in functions as for version v1.22.2 alo
 | [crypto.x509.parse_keypair](https://www.openpolicyagent.org/docs/policy-reference/builtins/crypto#builtin-crypto-cryptox509parse_keypair)                                                           | :white_check_mark: | v2.5.0 (*)        |
 | [crypto.x509.parse_rsa_private_key](https://www.openpolicyagent.org/docs/policy-reference/builtins/crypto#builtin-crypto-cryptox509parse_rsa_private_key)                                           | :white_check_mark: | v2.5.0 (*)        |
 
-\* Due to differences in libraries output might differ from native.
+\* Due to differences in libraries output might differ from native. Ed25519 and X25519 keys are not supported.
 
 ## Graphs
 

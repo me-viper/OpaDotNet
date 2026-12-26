@@ -166,7 +166,7 @@ public partial class DefaultOpaImportsAbi : IOpaImportsAbi
                 "crypto.x509.parse_and_verify_certificates" => X509ParseAndVerifyCertificates(arg1.As<string>()),
                 "crypto.x509.parse_certificate_request" => X509ParseCertificateRequest(arg1.As<string>()),
                 "crypto.x509.parse_certificates" => X509ParseCertificates(arg1.As<string>()),
-                "crypto.x509.parse_rsa_private_key" => X509ParseRsaPrivateKey(arg1.As<string>()),
+                "crypto.x509.parse_rsa_private_key" => X509ParseRsaPrivateKey(arg1.As<string>()) ?? ValidNull.Instance,
                 "base64url.encode_no_pad" => Base64UrlEncodeNoPad(arg1.As<string>()),
                 "hex.decode" => HexDecode(arg1.As<string>()),
                 "hex.encode" => HexEncode(arg1.As<string>()),

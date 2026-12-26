@@ -23,6 +23,14 @@
   * Fix `MaxPathLen` and `MaxPathLenZero`
 * **Breaking:** Fix `crypto.parse_private_keys`, `crypto.x509.parse_keypair` and `crypto.x509.parse_rsa_private_key` to
   return numbers without rounding and with the same RSA private exponent as in the key
+* **Breaking:** `crypto.parse_private_keys` fails if any of the keys is malformed or not supported (e.g. Ed25519) instead
+  of skipping it
+* Support EC keys in PKCS#8 format in `crypto.parse_private_keys` and `crypto.x509.parse_keypair`
+* Fix `crypto.x509.parse_rsa_private_key` to support EC keys, use the first key of any type and return `null` if there
+  are no private keys
+* Fix `crypto.x509.parse_certificate_request` and `crypto.x509.parse_keypair` failing for some DER inputs depending on
+  their size, support PKCS#1 and SEC 1 DER keys in `crypto.x509.parse_keypair`
+* Fix `crypto.x509.parse_certificates` being undefined for an empty string
 
 ### OpaDotNet.Extensions.AspNetCore v4.0.1
 
