@@ -186,6 +186,9 @@ internal sealed record GoRsaPrivateKey(RSAParameters Parameters) : GoPrivateKey
             Dp = Parameters.DP.ToJson(),
             Dq = Parameters.DQ.ToJson(),
             Qinv = Parameters.InverseQ.ToJson(),
+
+            // Used only for keys with more than two primes, which are not supported.
+            CRTValues = Array.Empty<object>(),
         },
     };
 

@@ -28,6 +28,8 @@ internal static class X509HostnameExtensions
             .Any(p => isValidHost && IsValidHostname(p, true) ? MatchPattern(p, host) : MatchExactly(p, host));
     }
 
+    public static bool IsIpAddress(string value) => !value.Contains('%') && TryParseIp(value, out _);
+
     private static bool TryParseIp(string value, [MaybeNullWhen(false)] out IPAddress result)
     {
         // Go ignores IPv6 zone but it can't be empty.

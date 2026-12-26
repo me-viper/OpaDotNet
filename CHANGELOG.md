@@ -31,6 +31,12 @@
 * Fix `crypto.x509.parse_certificate_request` and `crypto.x509.parse_keypair` failing for some DER inputs depending on
   their size, support PKCS#1 and SEC 1 DER keys in `crypto.x509.parse_keypair`
 * Fix `crypto.x509.parse_certificates` being undefined for an empty string
+* Return all certificate fields supported by OPA from `crypto.x509.*`, including `ExtKeyUsage`, `IPAddresses`, `URIs`,
+  `PublicKey`, `SignatureAlgorithm`, name constraints, policies and OCSP, CRL and issuer URLs
+* Return all fields supported by OPA from `crypto.x509.parse_certificate_request`, not only the subject
+* Return the whole certificate chain and `Leaf` from `crypto.x509.parse_keypair`
+* **Breaking:** `crypto.x509.*` reject certificates and certificate requests with malformed or duplicate extensions and
+  malformed or unsupported public keys
 
 ### OpaDotNet.Extensions.AspNetCore v4.0.1
 

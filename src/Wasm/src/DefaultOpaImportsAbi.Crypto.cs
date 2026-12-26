@@ -89,10 +89,18 @@ public partial class DefaultOpaImportsAbi
         try
         {
             parsed = X509ParseInternal(certs);
+
+            // OPA rejects malformed certificates even if they are not a part of the chain.
+            var certsJson = parsed.ToDictionary<X509Certificate2, object, X509CertJson>(
+                p => p,
+                X509CertJson.ToJson,
+                ReferenceEqualityComparer.Instance
+                );
+
             var chain = X509Verify(parsed, getOptions());
 
             if (chain != null)
-                return [true, chain.Select(X509CertJson.ToJson).ToArray()];
+                return [true, chain.Select(p => certsJson[p]).ToArray()];
         }
         catch (Exception ex) when (ex is FormatException or CryptographicException or AsnContentException or ArgumentException)
         {
@@ -365,7 +373,7 @@ public partial class DefaultOpaImportsAbi
         return ParsePrivateKeys(key).FirstOrDefault()?.ToJwk();
     }
 
-    private static object X509ParseCertificateRequest(string csr)
+    private static X509CsrJson X509ParseCertificateRequest(string csr)
     {
         const string label = "CERTIFICATE REQUEST";
 
@@ -388,19 +396,7 @@ public partial class DefaultOpaImportsAbi
             der = Convert.FromBase64String(pem[fields.Base64Data]);
         }
 
-        var result = CertificateRequest.LoadSigningRequest(
-            der!,
-            HashAlgorithmName.MD5,
-            CertificateRequestLoadOptions.SkipSignatureValidation | CertificateRequestLoadOptions.UnsafeLoadCertificateExtensions
-            );
-
-        // I've got no idea how to map this to expected https://pkg.go.dev/crypto/x509#CertificateRequest.
-        // Further investigation required.
-        return new
-        {
-            Subject = X500DnJson.ToJson(result.SubjectName),
-            RawSubject = Convert.ToBase64String(result.SubjectName.RawData),
-        };
+        return X509CsrJson.Parse(der);
     }
 
     private static object X509ParseKeypair(string cert, string key)
@@ -416,9 +412,32 @@ public partial class DefaultOpaImportsAbi
 
         return new
         {
-            Certificate = new[] { Convert.ToBase64String(result.RawData) },
+            Certificate = ReadCertificateChain(certPem),
             PrivateKey = privateKey.ToJson(),
+            Leaf = X509CertJson.ToJson(result),
+
+            // OPA never sets these.
+            SupportedSignatureAlgorithms = (object?)null,
+            OCSPStaple = (object?)null,
+            SignedCertificateTimestamps = (object?)null,
         };
+    }
+
+    // Like in OPA, only the first certificate is validated.
+    private static List<string> ReadCertificateChain(string pem)
+    {
+        var result = new List<string>();
+        var remaining = pem.AsSpan();
+
+        while (PemEncoding.TryFind(remaining, out var fields))
+        {
+            if (remaining[fields.Label] is "CERTIFICATE")
+                result.Add(Convert.ToBase64String(Convert.FromBase64String(remaining[fields.Base64Data].ToString())));
+
+            remaining = remaining[fields.Location.End..];
+        }
+
+        return result;
     }
 
     private static object[]? CryptoParsePrivateKeys(string keys)

@@ -68,7 +68,7 @@ internal static class GoUrl
     }
 
     // Go's validUserinfo.
-    private static bool IsValidUserinfo(string userinfo)
+    public static bool IsValidUserinfo(string userinfo)
     {
         foreach (var c in userinfo)
         {
@@ -129,7 +129,7 @@ internal static class GoUrl
     }
 
     // Go's validOptionalPort.
-    private static bool IsValidOptionalPort(string port) =>
+    public static bool IsValidOptionalPort(string port) =>
         port.Length == 0 || (port[0] == ':' && port.AsSpan(1).IndexOfAnyExceptInRange('0', '9') < 0);
 
     /// <summary>
@@ -139,20 +139,69 @@ internal static class GoUrl
     /// <returns>Decoded path and raw path (empty if it's the default encoding).</returns>
     public static (string Path, string RawPath) SetPath(string rawPath)
     {
-        var path = UnescapePath(rawPath);
-        return (path, EscapePath(path) == rawPath ? string.Empty : rawPath);
+        var path = Unescape(rawPath);
+        return (Encoding.UTF8.GetString(path), Escape(path, false) == rawPath ? string.Empty : rawPath);
+    }
+
+    /// <summary>
+    /// Go's <c>(*URL).setFragment</c>. Works like <see cref="SetPath"/>.
+    /// </summary>
+    public static (string Fragment, string RawFragment) SetFragment(string rawFragment)
+    {
+        var fragment = Unescape(rawFragment);
+        return (Encoding.UTF8.GetString(fragment), Escape(fragment, true) == rawFragment ? string.Empty : rawFragment);
     }
 
     /// <summary>
     /// Go's <c>unescape(s, encodePath)</c>: decodes <c>%XX</c> sequences; unlike form decoding, <c>+</c> is kept.
     /// </summary>
     /// <exception cref="FormatException">Invalid escape sequence.</exception>
-    public static string UnescapePath(string s)
-    {
-        if (!s.Contains('%'))
-            return s;
+    public static string UnescapePath(string s) => Encoding.UTF8.GetString(Unescape(s));
 
+    /// <summary>
+    /// Go's <c>unescape(s, encodeHost)</c> and <c>unescape(s, encodeZone)</c>: only non-ASCII bytes can be escaped in the
+    /// host. IPv6 zone can also have characters which are allowed unescaped and spaces.
+    /// </summary>
+    /// <exception cref="FormatException">Invalid character or escape sequence.</exception>
+    public static string UnescapeHost(string s, bool isZone)
+    {
+        for (var i = 0; i < s.Length; i++)
+        {
+            if (s[i] != '%')
+            {
+                if (char.IsAscii(s[i]) && !IsAllowedInHost(s[i]))
+                    throw new FormatException($"invalid character \"{s[i]}\" in host name");
+
+                continue;
+            }
+
+            var escape = s.Substring(i, Math.Min(3, s.Length - i));
+
+            if (escape.Length < 3 || !char.IsAsciiHexDigit(escape[1]) || !char.IsAsciiHexDigit(escape[2]))
+                throw new FormatException($"invalid URL escape \"{escape}\"");
+
+            var c = (char)Convert.FromHexString(escape.AsSpan(1))[0];
+            var isValid = escape == "%25" || (isZone ? c == ' ' || IsAllowedInHost(c) : !char.IsAscii(c));
+
+            if (!isValid)
+                throw new FormatException($"invalid URL escape \"{escape}\"");
+
+            i += 2;
+        }
+
+        return UnescapePath(s);
+    }
+
+    private static bool IsAllowedInHost(char c)
+        => char.IsAsciiLetterOrDigit(c) || "-_.~!$&'()*+,;=:[]<>\"".Contains(c);
+
+    private static byte[] Unescape(string s)
+    {
         var bytes = Encoding.UTF8.GetBytes(s);
+
+        if (!s.Contains('%'))
+            return bytes;
+
         var result = new List<byte>(bytes.Length);
 
         for (var i = 0; i < bytes.Length; i++)
@@ -174,20 +223,20 @@ internal static class GoUrl
             i += 2;
         }
 
-        return Encoding.UTF8.GetString(result.ToArray());
+        return result.ToArray();
     }
 
     /// <summary>
-    /// Go's <c>escape(s, encodePath)</c>: escapes every byte except unreserved characters and the sub-delimiters Go
-    /// leaves as is in paths, using uppercase hex.
+    /// Go's <c>escape(s, encodePath)</c> and <c>escape(s, encodeFragment)</c>: escapes every byte except unreserved
+    /// characters and the sub-delimiters Go leaves as is, using uppercase hex.
     /// </summary>
-    public static string EscapePath(string s)
+    private static string Escape(byte[] bytes, bool isFragment)
     {
-        var sb = new StringBuilder(s.Length);
+        var sb = new StringBuilder(bytes.Length);
 
-        foreach (var b in Encoding.UTF8.GetBytes(s))
+        foreach (var b in bytes)
         {
-            if (ShouldEscapeInPath(b))
+            if (ShouldEscapeInPath(b) && !(isFragment && (char)b is '!' or '(' or ')' or '*' or '?'))
                 sb.Append('%').Append(b.ToString("X2", CultureInfo.InvariantCulture));
             else
                 sb.Append((char)b);

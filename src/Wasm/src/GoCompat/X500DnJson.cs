@@ -26,7 +26,12 @@ internal record X500DnJson
 
     public List<string>? StreetAddress { get; set; }
 
+    public List<string>? PostalCode { get; set; }
+
     public List<X509NamesJson>? Names { get; set; }
+
+    // Used by Go only to create certificates.
+    public object? ExtraNames => null;
 
     // X500DistinguishedName.EnumerateRelativeDistinguishedNames is not used because it can't read multivalued RDNs.
     public static X500DnJson ToJson(X500DistinguishedName dn)
@@ -85,12 +90,15 @@ internal record X500DnJson
             case "2.5.4.11":
                 (OrganizationalUnit ??= []).Add(value);
                 break;
+            case "2.5.4.17":
+                (PostalCode ??= []).Add(value);
+                break;
         }
     }
 
     // AsnReader is not used for strings because it rejects characters which are common in the wild and allowed by Go,
     // e.g. '*' in PrintableString.
-    private static string? ReadString(Asn1Tag tag, ReadOnlySpan<byte> content)
+    public static string? ReadString(Asn1Tag tag, ReadOnlySpan<byte> content)
     {
         if (tag.TagClass != TagClass.Universal)
             return null;

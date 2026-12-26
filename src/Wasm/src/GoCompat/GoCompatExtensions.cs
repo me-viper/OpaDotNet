@@ -1,7 +1,7 @@
 using System.Formats.Asn1;
 using System.Globalization;
 using System.Security.Cryptography;
-using System.Security.Cryptography.X509Certificates;
+using System.Text;
 
 namespace OpaDotNet.Wasm.GoCompat;
 
@@ -13,14 +13,31 @@ internal static class GoCompatExtensions
     }
 
     // Go doesn't support OID components which don't fit into int32 either.
-    public static int[]? ToIntArray(this Oid? oid) => oid?.Value == null ? null : ParseOid(oid.Value);
+    /// <exception cref="FormatException">OID is not supported.</exception>
+    public static int[] ParseOid(string oid)
+        => TryParseOid(oid, out var result) ? result : throw new FormatException($"Unsupported OID '{oid}'");
 
-    public static int[] ParseOid(string oid) => oid.Split('.')
-        .Select(p => int.TryParse(p, NumberStyles.None, CultureInfo.InvariantCulture, out var result)
-                ? result
-                : throw new FormatException($"Unsupported OID '{oid}'")
-            )
-        .ToArray();
+    public static bool TryParseOid(string oid, [MaybeNullWhen(false)] out int[] result)
+    {
+        var parts = oid.Split('.');
+        result = new int[parts.Length];
+
+        for (var i = 0; i < parts.Length; i++)
+        {
+            if (!int.TryParse(parts[i], NumberStyles.None, CultureInfo.InvariantCulture, out result[i]))
+            {
+                result = null;
+                return false;
+            }
+        }
+
+        // The first two components are encoded as a single number which has to fit as well.
+        if (result is not [2, > int.MaxValue - 80, ..])
+            return true;
+
+        result = null;
+        return false;
+    }
 
     /// <summary>
     /// Reads next value of any type.
@@ -32,40 +49,10 @@ internal static class GoCompatExtensions
         return (tag, value.Slice(offset, length));
     }
 
-    public static byte[] GetX509Signature(this X509Certificate2 certificate)
-    {
-        var signedData = certificate.RawDataMemory;
-        AsnDecoder.ReadSequence(
-            signedData.Span,
-            AsnEncodingRules.BER,
-            out var offset,
-            out var length,
-            out _
-            );
-
-        var certificateSpan = signedData.Span[offset..(offset + length)];
-        AsnDecoder.ReadSequence(
-            certificateSpan,
-            AsnEncodingRules.BER,
-            out var tbsOffset,
-            out var tbsLength,
-            out _
-            );
-
-        var offsetSpan = certificateSpan[(tbsOffset + tbsLength)..];
-        AsnDecoder.ReadSequence(
-            offsetSpan,
-            AsnEncodingRules.BER,
-            out var algOffset,
-            out var algLength,
-            out _
-            );
-
-        return AsnDecoder.ReadBitString(
-            offsetSpan[(algOffset + algLength)..],
-            AsnEncodingRules.BER,
-            out _,
-            out _
-            );
-    }
+    /// <summary>
+    /// Converts contents of IA5String.
+    /// </summary>
+    /// <exception cref="CryptographicException">String is not ASCII.</exception>
+    public static string ReadAscii(this ReadOnlySpan<byte> content)
+        => Ascii.IsValid(content) ? Encoding.ASCII.GetString(content) : throw new CryptographicException("Invalid IA5String");
 }

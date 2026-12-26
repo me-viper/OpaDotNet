@@ -1,6 +1,5 @@
 using System.Formats.Asn1;
 using System.Security.Cryptography.X509Certificates;
-using System.Text;
 using System.Text.Json.Serialization;
 
 namespace OpaDotNet.Wasm.GoCompat;
@@ -29,7 +28,7 @@ internal record X509CertJson
     [JsonPropertyName("IsCA")]
     public bool IsCa { get; set; }
 
-    public int MaxPathLen { get; set; }
+    public long MaxPathLen { get; set; }
 
     public bool MaxPathLenZero { get; set; }
 
@@ -47,11 +46,90 @@ internal record X509CertJson
 
     public string? RawSubject { get; set; }
 
-    //public string? RawSubjectPublicKeyInfo { get; set; }
+    public string? RawSubjectPublicKeyInfo { get; set; }
+
+    public string? RawTBSCertificate { get; set; }
+
+    public string? RawSignatureAlgorithm { get; set; }
+
+    public int SignatureAlgorithm { get; set; }
+
+    public int PublicKeyAlgorithm { get; set; }
+
+    public object? PublicKey { get; set; }
 
     public string? RawIssuer { get; set; }
 
     public List<X509ExtJson>? Extensions { get; set; }
+
+    // Used by Go only to create certificates.
+    public object? ExtraExtensions => null;
+
+    public List<int[]>? UnhandledCriticalExtensions { get; set; }
+
+    public bool BasicConstraintsValid { get; set; }
+
+    public List<int>? ExtKeyUsage { get; set; }
+
+    public List<int[]>? UnknownExtKeyUsage { get; set; }
+
+    [JsonPropertyName("IPAddresses")]
+    public List<string>? IpAddresses { get; set; }
+
+    [JsonPropertyName("URIs")]
+    public List<GoUrlJson>? Uris { get; set; }
+
+    [JsonPropertyName("OCSPServer")]
+    public List<string>? OcspServer { get; set; }
+
+    [JsonPropertyName("IssuingCertificateURL")]
+    public List<string>? IssuingCertificateUrl { get; set; }
+
+    [JsonPropertyName("CRLDistributionPoints")]
+    public List<string>? CrlDistributionPoints { get; set; }
+
+    [JsonPropertyName("PermittedDNSDomainsCritical")]
+    public bool PermittedDnsDomainsCritical { get; set; }
+
+    [JsonPropertyName("PermittedDNSDomains")]
+    public List<string>? PermittedDnsDomains { get; set; }
+
+    [JsonPropertyName("PermittedIPRanges")]
+    public List<X509IpRangeJson>? PermittedIpRanges { get; set; }
+
+    public List<string>? PermittedEmailAddresses { get; set; }
+
+    [JsonPropertyName("PermittedURIDomains")]
+    public List<string>? PermittedUriDomains { get; set; }
+
+    [JsonPropertyName("ExcludedDNSDomains")]
+    public List<string>? ExcludedDnsDomains { get; set; }
+
+    [JsonPropertyName("ExcludedIPRanges")]
+    public List<X509IpRangeJson>? ExcludedIpRanges { get; set; }
+
+    public List<string>? ExcludedEmailAddresses { get; set; }
+
+    [JsonPropertyName("ExcludedURIDomains")]
+    public List<string>? ExcludedUriDomains { get; set; }
+
+    public List<string>? Policies { get; set; }
+
+    public List<int[]>? PolicyIdentifiers { get; set; }
+
+    public List<X509PolicyMappingJson>? PolicyMappings { get; set; }
+
+    public long InhibitAnyPolicy { get; set; }
+
+    public bool InhibitAnyPolicyZero { get; set; }
+
+    public long InhibitPolicyMapping { get; set; }
+
+    public bool InhibitPolicyMappingZero { get; set; }
+
+    public long RequireExplicitPolicy { get; set; }
+
+    public bool RequireExplicitPolicyZero { get; set; }
 
     public string? Thumbprint { get; set; }
 
@@ -68,130 +146,66 @@ internal record X509CertJson
             Subject = X500DnJson.ToJson(source.SubjectName),
             Version = source.Version,
             SerialNumber = source.SerialNumberBytes.ToArray().ToJson(),
-            Signature = Convert.ToBase64String(source.GetX509Signature()),
             Raw = Convert.ToBase64String(source.RawData),
             RawSubject = Convert.ToBase64String(source.SubjectName.RawData),
             RawIssuer = Convert.ToBase64String(source.IssuerName.RawData),
             Thumbprint = source.Thumbprint,
         };
 
-        static int MapKeyUsage(X509KeyUsageFlags kuFlags)
-        {
-            var result = 0;
-
-            if (kuFlags.HasFlag(X509KeyUsageFlags.DigitalSignature))
-                result |= 1;
-
-            if (kuFlags.HasFlag(X509KeyUsageFlags.NonRepudiation))
-                result |= 1 << 1;
-
-            if (kuFlags.HasFlag(X509KeyUsageFlags.KeyEncipherment))
-                result |= 1 << 2;
-
-            if (kuFlags.HasFlag(X509KeyUsageFlags.DataEncipherment))
-                result |= 1 << 3;
-
-            if (kuFlags.HasFlag(X509KeyUsageFlags.KeyAgreement))
-                result |= 1 << 4;
-
-            if (kuFlags.HasFlag(X509KeyUsageFlags.KeyCertSign))
-                result |= 1 << 5;
-
-            if (kuFlags.HasFlag(X509KeyUsageFlags.CrlSign))
-                result |= 1 << 6;
-
-            if (kuFlags.HasFlag(X509KeyUsageFlags.EncipherOnly))
-                result |= 1 << 7;
-
-            if (kuFlags.HasFlag(X509KeyUsageFlags.DecipherOnly))
-                result |= 1 << 8;
-
-            return result;
-        }
-
-        static X509ExtJson MapExtension(X509Extension ext)
-        {
-            return new()
-            {
-                Critical = ext.Critical,
-                Value = Convert.ToBase64String(ext.RawData),
-                Id = ext.Oid.ToIntArray(),
-            };
-        }
-
-        foreach (var ext in source.Extensions)
-        {
-            switch (ext)
-            {
-                case X509BasicConstraintsExtension bce:
-                    result.IsCa = bce.CertificateAuthority;
-                    result.MaxPathLen = bce.HasPathLengthConstraint ? bce.PathLengthConstraint : -1;
-                    result.MaxPathLenZero = result.MaxPathLen == 0;
-                    break;
-
-                case X509KeyUsageExtension kue:
-                    result.KeyUsage = MapKeyUsage(kue.KeyUsages);
-                    break;
-
-                case X509SubjectKeyIdentifierExtension skie:
-                    result.SubjectKeyId = Convert.ToBase64String(skie.SubjectKeyIdentifierBytes.Span);
-                    break;
-
-                case X509AuthorityKeyIdentifierExtension akie:
-                    result.AuthorityKeyId = akie.KeyIdentifier == null
-                        ? null
-                        : Convert.ToBase64String(akie.KeyIdentifier.Value.Span);
-
-                    break;
-            }
-
-            if (ext.Oid?.Value == "2.5.29.17")
-                result.ReadAlternativeNames(ext.RawData);
-
-            result.Extensions ??= [];
-            result.Extensions.Add(MapExtension(ext));
-        }
+        result.ReadCertificate(source.RawDataMemory);
 
         return result;
     }
 
-    // X509Certificate2.GetNameInfo returns only the first name and falls back to the subject.
-    private void ReadAlternativeNames(byte[] extension)
+    // Reads everything that is not exposed by X509Certificate2 or depends on the platform.
+    private void ReadCertificate(ReadOnlyMemory<byte> der)
     {
-        const int email = 1;
-        const int dns = 2;
-        const int uri = 6;
+        var certificate = new AsnReader(der, AsnEncodingRules.DER).ReadSequence();
 
-        var names = new AsnReader(extension, AsnEncodingRules.BER).ReadSequence();
+        var rawInfo = certificate.ReadEncodedValue();
+        var info = new AsnReader(rawInfo, AsnEncodingRules.DER).ReadSequence();
 
-        while (names.HasData)
+        // Version.
+        if (info.PeekTag() == new Asn1Tag(TagClass.ContextSpecific, 0, true))
+            info.ReadEncodedValue();
+
+        // Serial number.
+        info.ReadEncodedValue();
+
+        var rawAlgorithm = info.ReadEncodedValue();
+
+        // Issuer, validity and subject.
+        info.ReadEncodedValue();
+        info.ReadEncodedValue();
+        info.ReadEncodedValue();
+
+        var rawPublicKey = info.ReadEncodedValue();
+        var publicKey = X509PublicKeyJson.Read(rawPublicKey);
+
+        // Algorithm.
+        certificate.ReadEncodedValue();
+
+        RawTBSCertificate = Convert.ToBase64String(rawInfo.Span);
+        RawSignatureAlgorithm = Convert.ToBase64String(rawAlgorithm.Span);
+        RawSubjectPublicKeyInfo = Convert.ToBase64String(rawPublicKey.Span);
+        SignatureAlgorithm = X509SignatureAlgorithm.Read(rawAlgorithm);
+        PublicKeyAlgorithm = publicKey.Algorithm;
+        PublicKey = publicKey.Key;
+        Signature = Convert.ToBase64String(certificate.ReadBitString(out _));
+
+        var extensionsTag = new Asn1Tag(TagClass.ContextSpecific, 3, true);
+
+        while (info.HasData)
         {
-            var (tag, content) = names.ReadAnyValue();
-
-            if (tag.TagClass != TagClass.ContextSpecific)
-                continue;
-
-            switch (tag.TagValue)
+            // Skip unique identifiers of the issuer and the subject.
+            if (info.PeekTag() != extensionsTag)
             {
-                case email:
-                    (EmailAddresses ??= []).Add(Encoding.ASCII.GetString(content.Span));
-                    break;
-
-                case dns:
-                    (DnsNames ??= []).Add(Encoding.ASCII.GetString(content.Span));
-                    break;
-
-                case uri:
-                    (UriStrings ??= []).Add(NormalizeUri(Encoding.ASCII.GetString(content.Span)));
-                    break;
+                info.ReadEncodedValue();
+                continue;
             }
-        }
-    }
 
-    // Go returns scheme in lower case.
-    private static string NormalizeUri(string uri)
-    {
-        var schemeLength = uri.IndexOf(':');
-        return schemeLength < 0 ? uri : string.Concat(uri[..schemeLength].ToLowerInvariant(), uri.AsSpan(schemeLength));
+            X509ExtensionsReader.Read(info.ReadSequence(extensionsTag).ReadSequence(), this);
+            break;
+        }
     }
 }
