@@ -997,6 +997,40 @@ public class SdkBuiltinsTests(ITestOutputHelper output) : SdkTestBase(output)
 
     // Expected values are from OPA v1.22.2.
     [Theory]
+    [InlineData("%d", "0", "0")]
+    [InlineData("%d", "-10", "-10")]
+    [InlineData("%d", "2147483648", "2147483648")]
+    [InlineData("%d", "-9223372036854775808", "-9223372036854775808")]
+    [InlineData("%d", "123456789123456789123", "123456789123456789123")]
+    [InlineData("%25d", "-123456789123456789123", "   -123456789123456789123")]
+    [InlineData("%b", "0", "0")]
+    [InlineData("%b", "-3", "-11")]
+    [InlineData("%b", "4294967296", "100000000000000000000000000000000")]
+    [InlineData("%o", "-8", "-10")]
+    [InlineData("%o", "123456789123456789123", "15305164771541574665203")]
+    [InlineData("%x", "0", "0")]
+    [InlineData("%x", "-255", "-ff")]
+    [InlineData("%.4x", "255", "00ff")]
+    [InlineData("%X", "3000000000", "B2D05E00")]
+    [InlineData("%x", "18446744073709551615", "ffffffffffffffff")]
+    [InlineData("%X", "-123456789123456789123", "-6B14E9F9B0DF36A83")]
+    [InlineData("%f", "1e30", "1000000000000000019884624838656.000000")]
+    [InlineData("%.2f", "-1.005", "-1.00")]
+    [InlineData("%.20f", "0.1", "0.10000000000000000555")]
+    [InlineData("%.0f", "2.5", "2")]
+    [InlineData("%.0f", "3.5", "4")]
+    [InlineData("%.2f", "0.125", "0.12")]
+    [InlineData("%.3e", "1e-300", "1.000e-300")]
+    [InlineData("%g", "1e100", "1e+100")]
+    public async Task SprintfNumberAsync(string format, string value, string expected)
+    {
+        var actual = await EvaluateInputAsync($"sprintf(\"{format}\", [input.v])", value);
+
+        Assert.Equal(expected, actual.GetValue<string>());
+    }
+
+    // Expected values are from OPA v1.22.2.
+    [Theory]
     [InlineData("a/", "a%2F")]
     [InlineData("/", "%2F")]
     [InlineData("a/b/c", "a%2Fb%2Fc")]

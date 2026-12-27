@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Numerics;
 using System.Text;
 using System.Text.Json.Nodes;
 
@@ -69,22 +70,69 @@ public partial class DefaultOpaImportsAbi
         };
     }
 
+    // Integers have no size limit in OPA.
+    private static BigInteger ReadInteger(JsonNode node)
+        => BigInteger.Parse(node.ToJsonString(), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture);
+
+    private static double? ReadFloat(JsonNode? node)
+    {
+        var result = node?.GetValue<double>();
+
+        if (result is { } value && !double.IsFinite(value))
+            throw new FormatException("Number is out of range");
+
+        return result;
+    }
+
+    // Negative numbers are formatted as a sign followed by the absolute value and not as two's complement.
+    private static string FormatInteger(BigInteger value, int numberBase)
+    {
+        if (value.IsZero)
+            return "0";
+
+        var digits = new StringBuilder();
+
+        for (var rest = BigInteger.Abs(value); !rest.IsZero; rest /= numberBase)
+            digits.Insert(0, "0123456789abcdef"[(int)(rest % numberBase)]);
+
+        if (value.Sign < 0)
+            digits.Insert(0, '-');
+
+        return digits.ToString();
+    }
+
+    private static (object?, char) FormatHex(JsonNode? node, char format)
+    {
+        if (node == null)
+            return (null, format);
+
+        var value = ReadInteger(node);
+
+        // Unlike BigInteger, long is formatted without an extra leading zero.
+        if (value.Sign >= 0 && value <= long.MaxValue)
+            return ((long)value, format);
+
+        var result = FormatInteger(value, 16);
+
+        return (format == 'X' ? result.ToUpperInvariant() : result, 's');
+    }
+
     private static IReadOnlyDictionary<char, Func<JsonNode?, JsonSerializerOptions, (object?, char)>> _formats =
         new Dictionary<char, Func<JsonNode?, JsonSerializerOptions, (object?, char)>>
         {
             { 's', (p, o) => (FormatString(p, o), 's') },
-            { 'd', (p, _) => (p?.GetValue<int>(), 'd') },
-            { 'b', (p, _) => (p == null ? string.Empty : Convert.ToString(p.GetValue<int>(), 2), 's') },
-            { 'o', (p, _) => (p == null ? string.Empty : Convert.ToString(p.GetValue<int>(), 8), 's') },
-            { 'x', (p, _) => (p?.GetValue<int>(), 'x') },
-            { 'X', (p, _) => (p?.GetValue<int>(), 'X') },
+            { 'd', (p, _) => (p == null ? null : ReadInteger(p), 'd') },
+            { 'b', (p, _) => (p == null ? string.Empty : FormatInteger(ReadInteger(p), 2), 's') },
+            { 'o', (p, _) => (p == null ? string.Empty : FormatInteger(ReadInteger(p), 8), 's') },
+            { 'x', (p, _) => FormatHex(p, 'x') },
+            { 'X', (p, _) => FormatHex(p, 'X') },
             { 't', (p, _) => (p?.GetValue<bool>(), 's') },
-            { 'e', (p, _) => (p?.GetValue<decimal>(), 'e') },
-            { 'E', (p, _) => (p?.GetValue<decimal>(), 'E') },
-            { 'f', (p, _) => (p?.GetValue<decimal>(), 'f') },
-            { 'F', (p, _) => (p?.GetValue<decimal>(), 'F') },
-            { 'g', (p, _) => (p?.GetValue<decimal>(), 'g') },
-            { 'G', (p, _) => (p?.GetValue<decimal>(), 'G') },
+            { 'e', (p, _) => (ReadFloat(p), 'e') },
+            { 'E', (p, _) => (ReadFloat(p), 'E') },
+            { 'f', (p, _) => (ReadFloat(p), 'f') },
+            { 'F', (p, _) => (ReadFloat(p), 'F') },
+            { 'g', (p, _) => (ReadFloat(p), 'g') },
+            { 'G', (p, _) => (ReadFloat(p), 'G') },
             { 'v', (p, o) => (FormatString(p, o), 's') },
         };
 

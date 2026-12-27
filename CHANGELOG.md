@@ -40,6 +40,8 @@
 * Fix evaluation failing if a built-in accepts or returns a string ending with a backslash
 * **Breaking:** Fix `sprintf` to format strings, `null`, arrays, objects and sets like OPA: strings are neither escaped nor
   stripped of quotes, objects and sets are sorted and can be nested
+* **Breaking:** Fix `sprintf` to support integers of any size and to format negative numbers with `%b`, `%o` and `%x` and
+  round floats like OPA
 * Fix `urlquery.encode` and `urlquery.encode_object` to escape the same characters of values as OPA and always use
   uppercase hex
 * **Security:** Fix bundle signature validation accepting bundles with renamed entries (e.g. `/data.json` renamed to
