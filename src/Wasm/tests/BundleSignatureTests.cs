@@ -53,25 +53,6 @@ public class BundleSignatureTests(ITestOutputHelper output) : OpaTestBase(output
         Assert.Throws<BundleSignatureValidationException>(() => validator.Validate(sig, opts));
     }
 
-    // [Fact]
-    // public void DefaultValidatorKidMismatch()
-    // {
-    //     using var sigFile = File.OpenRead(SigPath);
-    //     var sig = JsonSerializer.Deserialize<BundleSignatures>(sigFile);
-    //
-    //     Assert.NotNull(sig);
-    //
-    //     var opts = new SignatureValidationOptions
-    //     {
-    //         VerificationKeyId = "wrong",
-    //         VerificationKeyPath = Path.Combine(BasePath, "rsa_pub.pem"),
-    //     };
-    //
-    //     var validator = new DefaultBundleSignatureValidator();
-    //
-    //     Assert.Throws<BundleSignatureValidationException>(() => validator.Validate(sig, opts));
-    // }
-
     [Fact]
     public void DefaultValidator()
     {
@@ -118,8 +99,7 @@ public class BundleSignatureTests(ITestOutputHelper output) : OpaTestBase(output
         using var fs = File.OpenRead(Path.Combine(BasePath, "ok.tar.gz"));
         var engineOpts = new WasmPolicyEngineOptions { CachePath = CachePath };
 
-        Assert.Throws<BundleSignatureValidationException>(
-            () => new OpaBundleEvaluatorFactory(fs, engineOpts).Create()
+        Assert.Throws<BundleSignatureValidationException>(() => new OpaBundleEvaluatorFactory(fs, engineOpts).Create()
             );
     }
 
@@ -134,8 +114,7 @@ public class BundleSignatureTests(ITestOutputHelper output) : OpaTestBase(output
             SignatureValidation = new() { VerificationKeyPath = Path.Combine(BasePath, "bad.rsa_pub.pem") },
         };
 
-        Assert.Throws<BundleSignatureValidationException>(
-            () => new OpaBundleEvaluatorFactory(fs, engineOpts).Create()
+        Assert.Throws<BundleSignatureValidationException>(() => new OpaBundleEvaluatorFactory(fs, engineOpts).Create()
             );
     }
 
@@ -169,8 +148,7 @@ public class BundleSignatureTests(ITestOutputHelper output) : OpaTestBase(output
             },
         };
 
-        var ex = Assert.Throws<BundleChecksumValidationException>(
-            () => new OpaBundleEvaluatorFactory(ms, engineOpts).Create()
+        var ex = Assert.Throws<BundleChecksumValidationException>(() => new OpaBundleEvaluatorFactory(ms, engineOpts).Create()
             );
 
         Assert.Equal("p1.rego", ex.FileName);
@@ -233,8 +211,7 @@ public class BundleSignatureTests(ITestOutputHelper output) : OpaTestBase(output
             SignatureValidation = new() { VerificationKeyPath = Path.Combine(BasePath, "rsa_pub.pem") },
         };
 
-        var ex = Assert.Throws<BundleSignatureValidationException>(
-            () => new OpaBundleEvaluatorFactory(ms, engineOpts).Create()
+        var ex = Assert.Throws<BundleSignatureValidationException>(() => new OpaBundleEvaluatorFactory(ms, engineOpts).Create()
             );
 
         Output.WriteLine(ex.ToString());
@@ -259,8 +236,7 @@ public class BundleSignatureTests(ITestOutputHelper output) : OpaTestBase(output
             SignatureValidation = new() { VerificationKeyPath = Path.Combine(BasePath, "rsa_pub.pem") },
         };
 
-        var ex = Assert.Throws<BundleSignatureValidationException>(
-            () => new OpaBundleEvaluatorFactory(ms, engineOpts).Create()
+        var ex = Assert.Throws<BundleSignatureValidationException>(() => new OpaBundleEvaluatorFactory(ms, engineOpts).Create()
             );
 
         Output.WriteLine(ex.ToString());

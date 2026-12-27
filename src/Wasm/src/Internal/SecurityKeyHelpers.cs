@@ -35,10 +35,7 @@ internal static class SecurityKeyHelpers
 
         if (pem.Contains("-----BEGIN"))
         {
-            using var rsa = RSA.Create();
-            rsa.ImportFromPem(pem);
-
-            result = new RsaSecurityKey(rsa.ExportParameters(false));
+            result = ReadKey(pem);
 
             EnsureValidPemBlockEnd(pem);
 
@@ -46,6 +43,35 @@ internal static class SecurityKeyHelpers
         }
 
         return false;
+
+        static SecurityKey ReadKey(string s)
+        {
+            try
+            {
+                using var rsa = RSA.Create();
+                rsa.ImportFromPem(s);
+
+                return new RsaSecurityKey(rsa.ExportParameters(false));
+            }
+            catch (Exception ex) when (ex is CryptographicException or ArgumentException)
+            {
+                // PEM label doesn't tell the type of the key.
+#pragma warning disable CA2000
+                var ecdsa = ECDsa.Create();
+#pragma warning restore CA2000
+
+                try
+                {
+                    ecdsa.ImportFromPem(s);
+                    return new ECDsaSecurityKey(ecdsa);
+                }
+                catch
+                {
+                    ecdsa.Dispose();
+                    throw;
+                }
+            }
+        }
 
         void EnsureValidPemBlockEnd(string s)
         {

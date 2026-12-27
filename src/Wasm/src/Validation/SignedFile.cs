@@ -12,7 +12,4 @@ internal record SignedFile
 
     [JsonPropertyName("algorithm")]
     public string? Algorithm { get; init; }
-
-    [JsonIgnore]
-    internal bool IsValid { get; set; }
 }

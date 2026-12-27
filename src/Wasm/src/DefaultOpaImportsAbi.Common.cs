@@ -456,7 +456,7 @@ public partial class DefaultOpaImportsAbi
         return sw.ToString();
     }
 
-    private static object? YamlUnmarshal(string yamlString)
+    internal static object? YamlUnmarshal(string yamlString)
     {
         if (string.IsNullOrWhiteSpace(yamlString))
             return null;

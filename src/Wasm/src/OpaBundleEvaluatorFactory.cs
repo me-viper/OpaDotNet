@@ -45,6 +45,8 @@ public sealed class OpaBundleEvaluatorFactory : IOpaEvaluatorFactory
 
     private static (Func<IOpaEvaluator>, Action) StreamFactory(Stream bundleStream, WasmPolicyEngineOptions options)
     {
+        DirectoryInfo? cache = null;
+
         try
         {
             var di = new DirectoryInfo(options.CachePath!);
@@ -52,32 +54,42 @@ public sealed class OpaBundleEvaluatorFactory : IOpaEvaluatorFactory
             if (!di.Exists)
                 throw new DirectoryNotFoundException($"Directory {di.FullName} was not found");
 
-            var cache = new DirectoryInfo(Path.Combine(di.FullName, Guid.NewGuid().ToString()));
+            cache = new DirectoryInfo(Path.Combine(di.FullName, Guid.NewGuid().ToString()));
             cache.Create();
 
-            using var fs = new FileStream(Path.Combine(cache.FullName, "bundle.tar.gz"), FileMode.CreateNew);
-            bundleStream.CopyTo(fs);
-            fs.Flush();
+            var policyFilePath = Path.Combine(cache.FullName, "bundle.tar.gz");
 
-            var policyFilePath = fs.Name;
+            using (var fs = new FileStream(policyFilePath, FileMode.CreateNew))
+                bundleStream.CopyTo(fs);
+
+            // Report invalid bundles right away. File can be changed later, so it's validated every time it's read.
+            _ = ReadPolicy();
+
+            OpaPolicy ReadPolicy()
+            {
+                using var policyFs = File.OpenRead(policyFilePath);
+                return UnpackBundle(policyFs, options);
+            }
 
             IOpaEvaluator Factory()
             {
-                using var policyFs = File.OpenRead(policyFilePath);
-                var policy = UnpackBundle(policyFs, options);
+                var policy = ReadPolicy();
                 return OpaEvaluatorFactory.Create(policy.Policy.Span, policy.Data.Span, options);
             }
 
-            void Disposer() => cache.Delete(true);
+            var cachePath = cache.FullName;
+            void Disposer() => Directory.Delete(cachePath, true);
 
             return (Factory, Disposer);
         }
-        catch (OpaRuntimeException)
-        {
-            throw;
-        }
         catch (Exception ex)
         {
+            if (cache is { Exists: true })
+                cache.Delete(true);
+
+            if (ex is OpaRuntimeException)
+                throw;
+
             throw new OpaRuntimeException("Failed to unpack policy bundle", ex);
         }
     }

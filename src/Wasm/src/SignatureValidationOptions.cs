@@ -16,6 +16,10 @@ public class SignatureValidationOptions
     /// <summary>
     /// File names to exclude during bundle verification.
     /// </summary>
+    /// <remarks>
+    /// Supports the same patterns as OPA: <c>*</c>, <c>?</c>, <c>[a-z]</c> and <c>[^a-z]</c>. Except for the character
+    /// classes, patterns don't match <c>/</c>.
+    /// </remarks>
     public IReadOnlySet<string> ExcludeFiles { get; init; } = new HashSet<string>();
 
     /// <summary>
@@ -26,7 +30,10 @@ public class SignatureValidationOptions
     /// <summary>
     /// Scope to use for bundle signature verification.
     /// </summary>
-    internal string? Scope { get; init; }
+    /// <remarks>
+    /// Must be the same as the scope of the signature. If not specified, signatures with a scope are rejected.
+    /// </remarks>
+    public string? Scope { get; init; }
 
     /// <summary>
     /// Secret (HMAC) or contents of the PEM file containing the public key (RSA and ECDSA).
@@ -34,7 +41,7 @@ public class SignatureValidationOptions
     public string? VerificationKey { get; init; }
 
     /// <summary>
-    /// Contents of the PEM file containing the public key (RSA and ECDSA).
+    /// Path to the file containing the secret (HMAC) or the PEM encoded public key (RSA and ECDSA).
     /// </summary>
     /// <remarks>
     /// Ignored if <see cref="VerificationKey"/> specified.
@@ -45,6 +52,9 @@ public class SignatureValidationOptions
     /// Name assigned to the verification key used for bundle verification (default "default").
     /// </summary>
     public string VerificationKeyId { get; init; } = "default";
+
+    internal bool HasVerificationKey
+        => !string.IsNullOrWhiteSpace(VerificationKey) || !string.IsNullOrWhiteSpace(VerificationKeyPath);
 
     /// <summary>
     /// Bundle signing verification logic implementation.

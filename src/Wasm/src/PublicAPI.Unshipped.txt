@@ -1,2 +1,4 @@
 #nullable enable
+OpaDotNet.Wasm.SignatureValidationOptions.Scope.get -> string?
+OpaDotNet.Wasm.SignatureValidationOptions.Scope.init -> void
 

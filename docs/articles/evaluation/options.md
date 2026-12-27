@@ -23,7 +23,7 @@ they run policies. Pass it to an evaluator factory constructor or to the static 
 | [CachePath](#cachepath)                     | none (in memory)         | Directory used to keep the policy on disk instead of memory.             |
 | [MaxAbiVersion](#maxabiversion)             | the policy's ABI version | Highest OPA WASM ABI version the evaluator will use.                     |
 | `StrictBuiltinErrors`                       | `false`                  | See [Handling exceptions](../reference/builtins.md#handling-exceptions). |
-| `SignatureValidation`                       | validate if signed       | See [Bundle Signature Validation](../compilation/signing.md).            |
+| `SignatureValidation`                       | if signed or key is set  | See [Bundle Signature Validation](../compilation/signing.md).            |
 | `ConfigureBuiltins(...)`                    | default built-ins        | See [Custom Built-in Functions](builtins.md).                            |
 
 ## Timeout

@@ -42,6 +42,21 @@
   stripped of quotes, objects and sets are sorted and can be nested
 * Fix `urlquery.encode` and `urlquery.encode_object` to escape the same characters of values as OPA and always use
   uppercase hex
+* **Security:** Fix bundle signature validation accepting bundles with renamed entries (e.g. `/data.json` renamed to
+  `xdata.json`), which allowed to remove signed data from the bundle
+* **Breaking:** Reject unsigned bundles if `VerificationKey` or `VerificationKeyPath` is specified and
+  `SignatureValidationType` is `Default`
+* **Breaking:** Reject bundles signed with a scope different from the expected one, add
+  `SignatureValidationOptions.Scope`
+* **Breaking:** If `CachePath` is specified, `OpaBundleEvaluatorFactory` validates the bundle when it's created and not
+  only when it creates an evaluator
+* Fix bundle signature validation to accept bundles OPA does: signed with ECDSA keys in PEM format or short HMAC secrets,
+  with a large number of files, with data containing emoji and some other characters, with `data.yaml` or nested
+  `data.json`
+* Support patterns in `SignatureValidationOptions.ExcludeFiles`
+* Use `VerificationKeyPath` if `VerificationKey` is empty
+* Always throw `BundleSignatureValidationException` if the signature or the verification key is malformed
+* Support ECDSA public keys in PEM format in `io.jwt.*`
 
 ### OpaDotNet.Extensions.AspNetCore v4.0.1
 

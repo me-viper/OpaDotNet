@@ -1,9 +1,5 @@
-using System.IdentityModel.Tokens.Jwt;
+using System.Buffers.Text;
 using System.Text;
-
-using Microsoft.IdentityModel.Tokens;
-
-using OpaDotNet.Wasm.Internal;
 
 namespace OpaDotNet.Wasm.Validation;
 
@@ -14,71 +10,71 @@ internal class DefaultBundleSignatureValidator : IBundleSignatureValidator
         ArgumentNullException.ThrowIfNull(signatures);
         ArgumentNullException.ThrowIfNull(options);
 
-        if (signatures.Signatures.Count != 1)
+        if (signatures.Signatures is not { Count: 1 })
         {
             throw new BundleSignatureValidationException(
-                $"Expected exactly one signature, got {signatures.Signatures.Count}"
+                $"Expected exactly one signature, got {signatures.Signatures?.Count ?? 0}"
                 );
         }
 
-        if (string.IsNullOrWhiteSpace(options.VerificationKey) && string.IsNullOrWhiteSpace(options.VerificationKeyPath))
+        if (!options.HasVerificationKey)
             throw new BundleSignatureValidationException("No token verification key specified");
-
-        var verificationKey = options.VerificationKey ?? File.ReadAllText(options.VerificationKeyPath!);
-
-        if (!SecurityKeyHelpers.TryReadPemKey(verificationKey, out var key))
-            key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(verificationKey));
-
-        var sigParams = new TokenValidationParameters
-        {
-            ValidateIssuer = false,
-            ValidateAudience = false,
-            ValidateActor = false,
-            ValidateLifetime = false,
-            IssuerSigningKey = key,
-            ValidAlgorithms = [options.SigningAlgorithm],
-        };
-
-        JwtSecurityToken? sig;
 
         try
         {
-            var handler = new JwtSecurityTokenHandler();
-            handler.ValidateToken(signatures.Signatures[0], sigParams, out var token);
-            sig = token as JwtSecurityToken;
+            var verificationKey = string.IsNullOrWhiteSpace(options.VerificationKey)
+                ? File.ReadAllText(options.VerificationKeyPath!)
+                : options.VerificationKey;
 
-            if (sig == null)
-                throw new BundleSignatureValidationException("Expected JWT token");
-
-            if (!string.IsNullOrWhiteSpace(sig.Header.Kid))
-            {
-                if (!string.Equals(sig.Header.Kid, options.VerificationKeyId, StringComparison.Ordinal))
-                    throw new BundleSignatureValidationException("KeyId mismatch");
-            }
-
-            // If supplied in the payload, must match exactly the value provided out-of-band to OPA.
-            if (!string.IsNullOrWhiteSpace(options.Scope))
-            {
-                if (!sig.Claims.Any(
-                    p => p.Type.Equals("scope", StringComparison.Ordinal)
-                        && options.Scope.Equals(p.Value, StringComparison.Ordinal)
-                    ))
-                {
-                    throw new BundleSignatureValidationException("JWT scope mismatch");
-                }
-            }
+            return Validate(signatures.Signatures[0], verificationKey, options);
         }
-        catch (SecurityTokenValidationException ex)
+        catch (Exception ex) when (ex is not OpaRuntimeException)
         {
             throw new BundleSignatureValidationException("Token validation failed", ex);
         }
+    }
 
-        var files = sig.Payload.Claims
-            .Where(p => string.Equals(p.Type, "files", StringComparison.Ordinal))
-            .Select(p => JsonSerializer.Deserialize<SignedFile>(p.Value))
-            .Where(p => p != null)
-            .Cast<SignedFile>();
+    private static HashSet<SignedFile> Validate(string token, string verificationKey, SignatureValidationOptions options)
+    {
+        var parts = token.Split('.');
 
-        return files.ToHashSet();
+        if (parts.Length != 3)
+            throw new BundleSignatureValidationException("Signature is not a valid JWT token");
+
+        ValidateHeader(parts[0], options);
+
+        var data = Encoding.UTF8.GetBytes($"{parts[0]}.{parts[1]}");
+
+        if (!JwsVerifier.Verify(options.SigningAlgorithm, verificationKey, data, Base64Url.DecodeFromChars(parts[2])))
+            throw new BundleSignatureValidationException("JWT signature is not valid");
+
+        var payload = JsonSerializer.Deserialize<BundleSignaturePayload>(Base64Url.DecodeFromChars(parts[1]));
+
+        // Token without a scope is the same as the one with an empty scope.
+        if (!string.Equals(payload?.Scope ?? string.Empty, options.Scope ?? string.Empty, StringComparison.Ordinal))
+            throw new BundleSignatureValidationException("JWT scope mismatch");
+
+        return payload?.Files?.ToHashSet() ?? [];
+    }
+
+    private static void ValidateHeader(string encodedHeader, SignatureValidationOptions options)
+    {
+        using var header = JsonDocument.Parse(Base64Url.DecodeFromChars(encodedHeader));
+
+        if (!header.RootElement.TryGetProperty("alg", out var alg)
+            || !string.Equals(alg.GetString(), options.SigningAlgorithm, StringComparison.Ordinal))
+        {
+            throw new BundleSignatureValidationException(
+                $"JWT signing algorithm mismatch, expected {options.SigningAlgorithm}"
+                );
+        }
+
+        if (!header.RootElement.TryGetProperty("kid", out var kidProperty))
+            return;
+
+        var kid = kidProperty.GetString();
+
+        if (!string.IsNullOrWhiteSpace(kid) && !string.Equals(kid, options.VerificationKeyId, StringComparison.Ordinal))
+            throw new BundleSignatureValidationException("KeyId mismatch");
     }
 }

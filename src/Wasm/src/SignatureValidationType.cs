@@ -6,8 +6,8 @@ namespace OpaDotNet.Wasm;
 public enum SignatureValidationType
 {
     /// <summary>
-    /// If bundle is not signed no validation performed.
     /// If bundle is signed validation is performed.
+    /// If bundle is not signed it is rejected when verification key is configured. Otherwise, no validation performed.
     /// </summary>
     Default,
 
