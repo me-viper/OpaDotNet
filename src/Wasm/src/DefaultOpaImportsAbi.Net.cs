@@ -46,7 +46,7 @@ public partial class DefaultOpaImportsAbi
                     if (!ja.TryGetRegoSet<JsonNode>(out var set, options))
                         throw new FormatException($"Format {node} is not supported");
 
-                    net = set.Set.First().ToString();
+                    net = set.Items.First().ToString();
                 }
 
                 var k = key == null ? ja : MakeKey(key);
@@ -67,7 +67,7 @@ public partial class DefaultOpaImportsAbi
                     if (!ja.TryGetRegoSet<JsonNode>(out var set, options))
                         throw new FormatException($"Format {node} is not supported");
 
-                    foreach (var s in set.Set)
+                    foreach (var s in set.Items)
                         result.Add(Parse(s, options, allowIp, s));
 
                     return result;

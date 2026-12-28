@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json.Nodes;
 
 using OpaDotNet.Wasm.Rego;
@@ -137,7 +138,7 @@ public class RegoSetTests
 
         Assert.NotNull(result);
         Assert.Collection(
-            result.Set,
+            result.Items,
             p => Assert.Equal("1", p.AsValue().GetValue<string>()),
             p => Assert.Equal("2", p.AsValue().GetValue<string>()),
             p =>
@@ -148,12 +149,63 @@ public class RegoSetTests
 
                 Assert.NotNull(set);
                 Assert.Collection(
-                    set.Set,
+                    set.Items,
                     pp => Assert.Equal(3, pp),
                     pp => Assert.Equal(4, pp)
                     );
             }
             );
+    }
+
+    [Fact]
+    public void DeserializeNestedSets()
+    {
+        var opts = new JsonSerializerOptions
+        {
+            Converters = { RegoSetJsonConverterFactory.Instance },
+        };
+
+        var json = RegoValueHelper.JsonFromRegoValue("{{1, 2}, set(), {3}}");
+        var result = JsonSerializer.Deserialize<RegoSet<RegoSet<int>>>(json, opts);
+
+        Assert.NotNull(result);
+        Assert.Collection(
+            result.Items,
+            p => Assert.Equal([1, 2], p.Items),
+            p => Assert.Empty(p.Items),
+            p => Assert.Equal([3], p.Items)
+            );
+    }
+
+    [Fact]
+    public async Task DeserializeSetsInObject()
+    {
+        var opts = new JsonSerializerOptions
+        {
+            Converters = { RegoSetJsonConverterFactory.Instance },
+            DefaultBufferSize = 1,
+        };
+
+        var json = """{"a":[{"__rego_set":[1,2]}],"b":{"x":{"y":[0]},"__rego_set":[3]},"c":[4],"d":[{"__rego_set":[5]}]}""";
+
+        using var stream = new MemoryStream(Encoding.UTF8.GetBytes(json));
+        var streamResult = await JsonSerializer.DeserializeAsync<Dictionary<string, RegoSet<int>?>>(
+            stream,
+            opts,
+            TestContext.Current.CancellationToken
+            );
+
+        AssertSets(JsonSerializer.Deserialize<Dictionary<string, RegoSet<int>?>>(json, opts));
+        AssertSets(streamResult);
+
+        static void AssertSets(Dictionary<string, RegoSet<int>?>? result)
+        {
+            Assert.NotNull(result);
+            Assert.Equal([1, 2], result["a"]!.Items);
+            Assert.Equal([3], result["b"]!.Items);
+            Assert.Null(result["c"]);
+            Assert.Equal([5], result["d"]!.Items);
+        }
     }
 
     [Fact]
@@ -171,7 +223,7 @@ public class RegoSetTests
         Assert.NotNull(set);
 
         Assert.Collection(
-            set.Set,
+            set.Items,
             p => Assert.Equal(1, p.GetValue<int>()),
             p => Assert.Equal(2, p.GetValue<int>()),
             p => Assert.Equal(3, p.GetValue<int>())

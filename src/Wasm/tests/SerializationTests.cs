@@ -92,7 +92,10 @@ public class SerializationTests : OpaTestBase, IAsyncLifetime
         public override object? Func(BuiltinContext context)
         {
             if (string.Equals(context.FunctionName, "custom.set", StringComparison.Ordinal))
-                return new RegoSet<string>(["1", "2"]);
+            {
+                // Duplicate is intentional: OPA should remove it.
+                return new RegoSet<string>(["1", "2", "1"]);
+            }
 
             if (string.Equals(context.FunctionName, "custom.array", StringComparison.Ordinal))
                 return new[] { "1", "2" };

@@ -29,23 +29,33 @@ internal class RegoSetJsonConverter<T> : JsonConverter<RegoSet<T>>
 {
     public override RegoSet<T>? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
+        // Set is either [{"__rego_set":[...]}] or the inner {"__rego_set":[...]} object.
+        if (reader.TokenType is not (JsonTokenType.StartArray or JsonTokenType.StartObject))
+            return null;
+
         RegoSet<T>? result = null;
 
-        while (reader.Read())
+        var startDepth = reader.CurrentDepth;
+        var propertyDepth = reader.TokenType == JsonTokenType.StartArray ? startDepth + 2 : startDepth + 1;
+
+        // Reader must be left on the token that closes this value.
+        while (reader.Read() && reader.CurrentDepth > startDepth)
         {
-            if (reader.TokenType != JsonTokenType.PropertyName)
+            if (reader.TokenType != JsonTokenType.PropertyName || reader.CurrentDepth != propertyDepth)
                 continue;
 
-            if (!string.Equals(reader.GetString(), "__rego_set", StringComparison.Ordinal))
-                continue;
+            var isSet = reader.ValueTextEquals("__rego_set"u8);
+            reader.Read();
 
-            while (reader.Read())
+            if (isSet && reader.TokenType == JsonTokenType.StartArray)
             {
-                if (reader.TokenType == JsonTokenType.StartArray)
-                {
-                    var ar = JsonSerializer.Deserialize<IEnumerable<T>>(ref reader, options);
-                    result = new RegoSet<T>(ar ?? Array.Empty<T>());
-                }
+                var ar = JsonSerializer.Deserialize<IEnumerable<T>>(ref reader, options);
+                result = new RegoSet<T>(ar ?? []);
+            }
+            else
+            {
+                // Skip() throws when the JSON is read from a stream.
+                reader.TrySkip();
             }
         }
 
@@ -59,7 +69,7 @@ internal class RegoSetJsonConverter<T> : JsonConverter<RegoSet<T>>
         writer.WritePropertyName("__rego_set");
         writer.WriteStartArray();
 
-        foreach (var e in value.Set)
+        foreach (var e in value.Items)
         {
             var s = JsonSerializer.Serialize(e, options);
             writer.WriteRawValue(s);

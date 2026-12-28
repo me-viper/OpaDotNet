@@ -1,16 +1,10 @@
 namespace OpaDotNet.Wasm.Rego;
 
-internal class RegoSet<T>
+/// <summary>
+/// Marks a sequence to be serialized as a Rego set.
+/// Doesn't remove duplicates: OPA does that when it parses the value.
+/// </summary>
+internal sealed class RegoSet<T>(IEnumerable<T> items)
 {
-    public IEnumerable<T> Set { get; }
-
-    public RegoSet(IEnumerable<T> set, IEqualityComparer<T>? comparer = null)
-    {
-        Set = set.ToHashSet(comparer);
-    }
-
-    public override string ToString()
-    {
-        return $"{{ {string.Join(',', Set)} }}";
-    }
+    public IReadOnlyCollection<T> Items { get; } = items as IReadOnlyCollection<T> ?? items.ToArray();
 }

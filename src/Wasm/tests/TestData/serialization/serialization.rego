@@ -13,6 +13,8 @@ isSet {
 retSet {
     r := custom.set()
     is_set(r)
+    count(r) == 2
+    r == {"1", "2"}
 }
 
 retArray {
