@@ -49,7 +49,14 @@ isn't possible locally, say so and rely on CI's `opa-native.yaml` job instead of
 ```
 
 It replaces `src/Wasm/tests/SdkV1/v1` with the upstream test cases for the new version, stages them and lists changed
-files. Then run them:
+files.
+
+Set `OpaCapabilities` in `src/Wasm/tests/SdkV1/SdkV1Tests.cs` to the new OPA version. The test cases are compiled with the
+capabilities of that version, so with an older one new built-ins and keywords fail to compile (`undefined function ...`,
+`unexpected keyword`). Don't exclude such cases in `ignore.yaml`. Leave `Utils.DefaultCapabilities` alone: other tests
+use it with the `opa` binary on `PATH`, which may be older.
+
+Then run the tests:
 
 ```pwsh
 dotnet test src/Wasm/tests/OpaDotNet.Wasm.Tests.csproj -- --filter-class "*SdkV1Tests"
