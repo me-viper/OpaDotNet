@@ -129,6 +129,7 @@ resharper_align_multiline_statement_conditions = false
 resharper_autodetect_indent_settings = true
 resharper_blank_lines_before_block_statements = 1
 resharper_blank_lines_before_single_line_comment = 1
+resharper_blank_lines_between_using_groups = 1
 resharper_builtin_type_apply_to_native_integer = true
 resharper_cpp_insert_final_newline = true
 resharper_csharp_indent_invocation_pars = outside
