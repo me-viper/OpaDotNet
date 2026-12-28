@@ -12,8 +12,10 @@ namespace OpaDotNet.Extensions.AspNetCore.Tests;
 
 public class CustomBuiltinsTest(ITestOutputHelper output)
 {
-    [Fact]
-    public async Task Works()
+    [Theory]
+    [InlineData(null)]
+    [InlineData(Utils.DefaultCapabilities)]
+    public async Task Works(string? capabilitiesVersion)
     {
         var services = new ServiceCollection();
         services.AddLogging(p => p.AddXunit(output).AddFilter(pp => pp > LogLevel.Trace));
@@ -21,14 +23,13 @@ public class CustomBuiltinsTest(ITestOutputHelper output)
 
         services
             .AddOptions<OpaAuthorizationOptions>()
-            .Configure(
-                p =>
+            .Configure(p =>
                 {
                     p.Compiler = new()
                     {
                         Debug = true,
                         RegoVersion = RegoVersion.V1,
-                        CapabilitiesVersion = Utils.DefaultCapabilities,
+                        CapabilitiesVersion = capabilitiesVersion,
                     };
 
                     p.EngineOptions = new WasmPolicyEngineOptions
@@ -43,8 +44,7 @@ public class CustomBuiltinsTest(ITestOutputHelper output)
 
         services
             .AddOptions<OpaPolicyOptions>()
-            .Configure(
-                p =>
+            .Configure(p =>
                 {
                     p["c1"] = new()
                     {
@@ -76,13 +76,12 @@ public class CustomBuiltinsTest(ITestOutputHelper output)
                 }
                 );
 
-        services.AddOpaAuthorization(
-            cfg =>
+        services.AddOpaAuthorization(cfg =>
             {
                 cfg.AddCompiler<TestingCompiler>();
                 cfg.AddPolicySource<ConfigurationPolicySource>();
                 cfg.AddCustomBuiltins<CustomPrinter>();
-                cfg.AddCustomBuiltins<Custom1, Custom1>();
+                cfg.AddCustomBuiltins<Custom1>();
                 cfg.AddCustomBuiltins<Custom2, Custom2Caps>();
             }
             );

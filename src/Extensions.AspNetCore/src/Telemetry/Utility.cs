@@ -46,4 +46,6 @@ internal static class Utility
     public const int EvaluatorPoolNotDisposable = 17;
 
     public const int EvaluatorPoolDisposing = 18;
+
+    public const int CapabilitiesProvidersIgnored = 19;
 }

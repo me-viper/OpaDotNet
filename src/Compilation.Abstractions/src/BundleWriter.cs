@@ -46,6 +46,8 @@ public sealed class BundleWriter : IDisposable, IAsyncDisposable
         AllowTrailingCommas = true,
     };
 
+    private static readonly string[] CapsListSections = ["features", "future_keywords", "allow_net", "wasm_abi_versions"];
+
     /// <summary>
     /// Creates new instance of <see cref="BundleWriter"/>.
     /// </summary>
@@ -67,6 +69,9 @@ public sealed class BundleWriter : IDisposable, IAsyncDisposable
     /// <summary>
     /// Merges two capabilities.json streams.
     /// </summary>
+    /// <remarks>
+    /// Besides built-ins, merges <c>features</c>, <c>future_keywords</c>, <c>allow_net</c> and <c>wasm_abi_versions</c>.
+    /// </remarks>
     /// <param name="caps1">First capabilities.json stream.</param>
     /// <param name="caps2">Second capabilities.json stream.</param>
     /// <returns>New merged capabilities.json stream.</returns>
@@ -85,7 +90,7 @@ public sealed class BundleWriter : IDisposable, IAsyncDisposable
         if (resultBins == null)
             throw new RegoCompilationException("Invalid capabilities file: 'builtins' node not found");
 
-        var capsDoc = JsonDocument.Parse(caps2, CapsOptions);
+        using var capsDoc = JsonDocument.Parse(caps2, CapsOptions);
         var capsBins = capsDoc.RootElement.GetProperty("builtins");
 
         foreach (var bin in capsBins.EnumerateArray())
@@ -100,6 +105,9 @@ public sealed class BundleWriter : IDisposable, IAsyncDisposable
             resultBins.Add(node);
         }
 
+        foreach (var section in CapsListSections)
+            MergeCapabilitiesSection(resultDoc.Root, capsDoc.RootElement, section);
+
         var ms = new MemoryStream();
 
         using (var jw = new Utf8JsonWriter(ms))
@@ -110,6 +118,30 @@ public sealed class BundleWriter : IDisposable, IAsyncDisposable
         ms.Seek(0, SeekOrigin.Begin);
 
         return ms;
+    }
+
+    private static void MergeCapabilitiesSection(JsonNode target, JsonElement source, string name)
+    {
+        // Missing section is not the same as an empty one: e.g. OPA doesn't restrict hosts if there is no 'allow_net'.
+        if (!source.TryGetProperty(name, out var sourceItems) || sourceItems.ValueKind == JsonValueKind.Null)
+            return;
+
+        if (sourceItems.ValueKind != JsonValueKind.Array || target[name] is not (null or JsonArray))
+            throw new RegoCompilationException($"Invalid capabilities file: '{name}' node is not an array");
+
+        if (target[name] is not JsonArray targetItems)
+        {
+            targetItems = [];
+            target[name] = targetItems;
+        }
+
+        foreach (var item in sourceItems.EnumerateArray())
+        {
+            var node = JsonNode.Parse(item.GetRawText(), null, CapsOptions);
+
+            if (!targetItems.Any(p => JsonNode.DeepEquals(p, node)))
+                targetItems.Add(node);
+        }
     }
 
     /// <summary>

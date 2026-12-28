@@ -24,8 +24,7 @@ public static class ServiceCollectionExtensions
 
         builder.Services
             .AddOptions<OpaAuthorizationOptions>()
-            .PostConfigure(p => { jsonOptions.Invoke(p.EngineOptions.SerializationOptions); }
-                );
+            .PostConfigure(p => { jsonOptions.Invoke(p.EngineOptions.SerializationOptions); });
 
         return builder;
     }
@@ -54,12 +53,19 @@ public static class ServiceCollectionExtensions
         return builder;
     }
 
+    /// <summary>
+    /// Registers custom built-ins. If <typeparamref name="T"/> implements <see cref="ICapabilitiesProvider"/>
+    /// its capabilities are registered too.
+    /// </summary>
     public static IOpaAuthorizationBuilder AddCustomBuiltins<T>(this IOpaAuthorizationBuilder builder)
         where T : class, IOpaCustomBuiltins
     {
         ArgumentNullException.ThrowIfNull(builder);
 
         builder.Services.AddTransient<IOpaCustomBuiltins, T>();
+
+        if (typeof(T).IsAssignableTo(typeof(ICapabilitiesProvider)))
+            builder.Services.TryAddEnumerable(ServiceDescriptor.Transient(typeof(ICapabilitiesProvider), typeof(T)));
 
         return builder;
     }

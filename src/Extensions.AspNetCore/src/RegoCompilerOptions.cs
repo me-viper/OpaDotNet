@@ -52,6 +52,10 @@ public record RegoCompilerOptions
     /// OPA capabilities version. If set, compiler will merge capabilities
     /// of specified version with any additional custom capabilities.
     /// </summary>
+    /// <remarks>
+    /// If not set, capabilities from <see cref="OpaDotNet.Wasm.ICapabilitiesProvider"/> are merged with capabilities
+    /// of the OPA version used by the compiler.
+    /// </remarks>
     public string? CapabilitiesVersion { get; set; }
 
     /// <summary>

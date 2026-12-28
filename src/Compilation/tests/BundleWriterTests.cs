@@ -1,6 +1,7 @@
 using System.Formats.Tar;
 using System.IO.Compression;
 using System.Text;
+using System.Text.Json.Nodes;
 
 using OpaDotNet.Compilation.Abstractions;
 
@@ -11,7 +12,7 @@ public class BundleWriterTests
     private const string Content = "package test";
 
     private static byte[] WithBom(string content)
-        => [..Encoding.UTF8.Preamble, ..Encoding.UTF8.GetBytes(content)];
+        => [.. Encoding.UTF8.Preamble, .. Encoding.UTF8.GetBytes(content)];
 
     private static byte[] ReadEntry(MemoryStream bundle, string entryName)
     {
@@ -95,5 +96,58 @@ public class BundleWriterTests
         var result = ReadEntry(ms, "/policy.rego");
 
         Assert.Equal(Content, Encoding.UTF8.GetString(result));
+    }
+
+    [Fact]
+    public void MergeCapabilitiesMergesAllSections()
+    {
+        using var caps1 = new MemoryStream(
+            """
+                {
+                  "builtins": [{ "name": "a" }],
+                  "features": ["f1"],
+                  "wasm_abi_versions": [{ "version": 1, "minor_version": 1 }]
+                }
+                """u8.ToArray()
+            );
+
+        using var caps2 = new MemoryStream(
+            """
+                {
+                  "builtins": [{ "name": "b" }],
+                  "features": ["f1", "f2"],
+                  "future_keywords": ["in"],
+                  "allow_net": [],
+                  "wasm_abi_versions": [{ "version": 1, "minor_version": 1 }, { "version": 1, "minor_version": 2 }]
+                }
+                """u8.ToArray()
+            );
+
+        using var merged = BundleWriter.MergeCapabilities(caps1, caps2);
+
+        var expected = JsonNode.Parse(
+            """
+            {
+              "builtins": [{ "name": "a" }, { "name": "b" }],
+              "features": ["f1", "f2"],
+              "wasm_abi_versions": [{ "version": 1, "minor_version": 1 }, { "version": 1, "minor_version": 2 }],
+              "future_keywords": ["in"],
+              "allow_net": []
+            }
+            """
+            );
+
+        Assert.True(JsonNode.DeepEquals(expected, JsonNode.Parse(merged)));
+    }
+
+    [Fact]
+    public void MergeCapabilitiesKeepsMissingSectionsMissing()
+    {
+        using var caps1 = new MemoryStream("""{ "builtins": [] }"""u8.ToArray());
+        using var caps2 = new MemoryStream("""{ "builtins": [], "allow_net": null }"""u8.ToArray());
+
+        using var merged = BundleWriter.MergeCapabilities(caps1, caps2);
+
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse("""{ "builtins": [] }"""), JsonNode.Parse(merged)));
     }
 }

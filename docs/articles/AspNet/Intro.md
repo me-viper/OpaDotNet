@@ -189,12 +189,15 @@ compiler-specific options for whichever backend you register.
 ## Custom built-ins
 
 Register custom built-in functions the same way you would for a bare `IOpaEvaluatorFactory`, via
-`AddCustomBuiltins<T>()` (and `AddCustomBuiltins<TBuiltins, TCapabilities>()` when the built-ins need a capabilities
-file merged into compilation):
+`AddCustomBuiltins<T>()`. If `T` also implements `ICapabilitiesProvider`, its capabilities are merged into compilation.
+Use `AddCustomBuiltins<TBuiltins, TCapabilities>()` when a separate class provides them:
 
 ```csharp
-cfg.AddCustomBuiltins<MyBuiltins, MyBuiltins>();
+cfg.AddCustomBuiltins<MyBuiltins>();
 ```
+
+Provided capabilities are merged with the ones of `Compiler.CapabilitiesVersion` or, if it's not set, of the OPA version
+used by the compiler. If `Compiler.CapabilitiesFilePath` is set, capabilities providers are ignored.
 
 See [Custom Built-in Functions](~/articles/evaluation/builtins.md) and [Advanced Built-ins](~/articles/reference/builtins.md)
 for how to implement `IOpaCustomBuiltins`.

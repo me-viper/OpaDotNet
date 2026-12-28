@@ -82,4 +82,11 @@ internal static partial class OpaLogger
         Level = LogLevel.Debug
         )]
     public static partial void EvaluatorPoolDisposing(this ILogger logger);
+
+    [LoggerMessage(
+        EventId = Utility.CapabilitiesProvidersIgnored,
+        Message = "Capabilities providers are ignored because capabilities file {Path} is specified",
+        Level = LogLevel.Warning
+        )]
+    public static partial void CapabilitiesProvidersIgnored(this ILogger logger, string path);
 }

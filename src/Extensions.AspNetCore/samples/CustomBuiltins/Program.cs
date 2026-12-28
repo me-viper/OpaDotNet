@@ -14,8 +14,7 @@ using OpaDotNet.Wasm.Builtins;
 var builder = WebApplication.CreateBuilder(args);
 
 // Register core services.
-builder.Services.AddOpaAuthorization(
-    cfg =>
+builder.Services.AddOpaAuthorization(cfg =>
     {
         // Setup Cli compiler.
         cfg.AddCompiler<RegoCliCompiler>();
@@ -24,12 +23,11 @@ builder.Services.AddOpaAuthorization(
         cfg.AddFileSystemPolicySource();
 
         // Register custom built-ins.
-        cfg.AddCustomBuiltins<Custom1, Custom1>();
-        cfg.AddCustomBuiltins<Custom2, Custom2>();
+        cfg.AddCustomBuiltins<Custom1>();
+        cfg.AddCustomBuiltins<Custom2>();
 
         // Configure.
-        cfg.AddConfiguration(
-            p =>
+        cfg.AddConfiguration(p =>
             {
                 p.Compiler = new() { CapabilitiesVersion = "v0.53.0" };
 

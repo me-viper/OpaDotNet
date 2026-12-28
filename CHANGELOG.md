@@ -77,6 +77,12 @@
 ### OpaDotNet.Extensions.AspNetCore v4.0.1
 
 * **Breaking:** Remove net8.0 and net9.0 support
+* **Breaking:** If `CapabilitiesVersion` is not set, merge capabilities from `ICapabilitiesProvider` with capabilities of
+  the OPA version used by the compiler instead of replacing all standard built-ins. Use `CapabilitiesFilePath` to
+  restrict built-ins
+* `AddCustomBuiltins<T>()` registers capabilities if `T` implements `ICapabilitiesProvider`
+* Support non-seekable streams returned by `ICapabilitiesProvider`
+* Log a warning if `CapabilitiesFilePath` is set and capabilities providers are ignored
 
 ### OpaDotNet.Compilation.Abstractions v3.0.0
 
@@ -84,6 +90,8 @@
 * **Breaking:** Remove obsolete `CompileBundle`, `CompileFile`, `CompileSource` and `CompileStream` extension methods. Use
   `CompileBundleAsync`, `CompileFileAsync` and `CompileSourceAsync` instead
 * **Breaking:** Remove obsolete `CompilationParameters.CapabilitiesStream`. Use `CapabilitiesBytes` instead
+* Fix `BundleWriter.MergeCapabilities` dropping `features`, `future_keywords`, `allow_net` and `wasm_abi_versions` of the
+  second file
 
 ### OpaDotNet.Compilation.Cli v3.0.0
 
