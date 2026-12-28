@@ -31,7 +31,7 @@ To evaluate OPA policy you need to:
 ### Load compiled policy
 
 ```csharp
-using using OpaDotNet.Wasm;
+using OpaDotNet.Wasm;
 
 const string data = "{ \"world\": \"world\" }";
 
