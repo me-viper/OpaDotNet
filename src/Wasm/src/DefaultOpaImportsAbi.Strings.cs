@@ -136,6 +136,73 @@ public partial class DefaultOpaImportsAbi
             { 'v', (p, o) => (FormatString(p, o), 's') },
         };
 
+    private static bool IsNumber(JsonNode? node) => node?.GetValueKind() == JsonValueKind.Number;
+
+    private static string FormatValue(
+        JsonNode? node,
+        char verb,
+        Func<JsonNode?, JsonSerializerOptions, (object?, char)> formatter,
+        int precision,
+        JsonSerializerOptions options)
+    {
+        // Everything except numbers is formatted as a string.
+        if (verb is 'x' or 'X' && !IsNumber(node))
+        {
+            // Precision is the number of bytes.
+            var bytes = Encoding.UTF8.GetBytes(FormatString(node, options)).AsSpan();
+
+            if (precision >= 0 && precision < bytes.Length)
+                bytes = bytes[..precision];
+
+            return verb == 'x' ? Convert.ToHexStringLower(bytes) : Convert.ToHexString(bytes);
+        }
+
+        var (value, fmt) = formatter(node, options);
+
+        if (verb is 's' or 'v')
+        {
+            var text = (string)value!;
+
+            // Precision is the number of code points.
+            return precision < 0 || IsNumber(node)
+                ? text
+                : string.Concat(text.EnumerateRunes().Take(precision).Select(p => p.ToString()));
+        }
+
+        // Precision is 6 by default.
+        if (precision < 0 && fmt is ('f' or 'F' or 'e' or 'E' or 'g' or 'G'))
+            precision = 6;
+
+        var formatStr = precision < 0 ? $"{{0:{fmt}}}" : $"{{0:{fmt}{precision}}}";
+
+        return string.Format(CultureInfo.InvariantCulture, formatStr, value);
+    }
+
+    private static void AppendPadded(StringBuilder result, string text, int width, bool padZeros, bool isNumber)
+    {
+        const int maxWidth = 1_000_000;
+
+        if (width > maxWidth)
+            throw new FormatException($"Width {width} is too large");
+
+        // Width is the number of code points.
+        var padding = width - text.EnumerateRunes().Count();
+
+        if (padding > 0)
+        {
+            // Zeros go after the sign.
+            if (padZeros && isNumber && text.StartsWith('-'))
+            {
+                result.Append('-');
+                text = text[1..];
+            }
+
+            result.Append(padZeros ? '0' : ' ', padding);
+        }
+
+        result.Append(text);
+    }
+
     private static string? Sprintf(string format, JsonNode? values, JsonSerializerOptions options)
     {
         if (values is not JsonArray ja)
@@ -171,13 +238,10 @@ public partial class DefaultOpaImportsAbi
 
             widthChars.Clear();
             var widthIndex = -1;
-            var padZeros = 1;
+            var padZeros = format[i] == '0';
 
             while (char.IsDigit(format[i]))
             {
-                if (format[i] == '0')
-                    padZeros++;
-
                 widthChars[++widthIndex] = format[i];
                 i++;
             }
@@ -210,21 +274,15 @@ public partial class DefaultOpaImportsAbi
             if (!_formats.TryGetValue(format[i], out var val))
                 throw new FormatException($"Unknown format {format[i]}");
 
-            var (value, fmt) = val(ja[valueIndex], options);
+            var text = FormatValue(ja[valueIndex], format[i], val, precision, options);
 
-            if (precision < 0 && widthIndex < 0 && fmt is 'f' or 'F' or 'e' or 'E' or 'g' or 'G')
-            {
-                // It seems rego takes precision 6 by default.
-                precision = 6;
-            }
+            // Precision of integers is the minimum number of digits, zeros are not used for padding in this case.
+            var isNumber = IsNumber(ja[valueIndex]);
 
-            var formatStr = $"{fmt}";
+            if (precision >= 0 && isNumber && format[i] is ('d' or 'b' or 'o' or 'x' or 'X'))
+                padZeros = false;
 
-            if (precision < 0)
-                formatStr += padZeros;
-
-            var f = precision < 0 ? $"{{{0},{width}:{formatStr}}}" : $"{{{0},{width}:{formatStr}{precision}}}";
-            result.AppendFormat(CultureInfo.InvariantCulture, f, value);
+            AppendPadded(result, text, width, padZeros, isNumber);
 
             valueIndex++;
             i++;

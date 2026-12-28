@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Text.Json.Nodes;
 
+using OpaDotNet.Wasm.GoCompat;
 using OpaDotNet.Wasm.Internal;
 
 // ReSharper disable HeapView.BoxingAllocation
@@ -151,7 +152,7 @@ public partial class DefaultOpaImportsAbi : IOpaImportsAbi
                 "time.clock" => Clock(arg1.Raw),
                 "time.weekday" => Weekday(arg1.Raw),
                 "time.parse_rfc3339_ns" => ParseRfc3339Ns(arg1.As<string>()),
-                "time.parse_duration_ns" => ParseDurationNs(arg1.As<string>()),
+                "time.parse_duration_ns" => GoDuration.ParseNs(arg1.As<string>()),
                 "time.format" => TimeFormat(arg1.RawJson),
                 "uuid.rfc4122" => NewGuid(arg1.As<string>()),
                 "uuid.parse" => UuidParse(arg1.As<string>()),
@@ -286,7 +287,7 @@ public partial class DefaultOpaImportsAbi : IOpaImportsAbi
         {
             return context.FunctionName switch
             {
-                "time.add_date" => AddDate(arg1.As<long>(), arg2.As<int>(), arg3.As<int>(), arg4.As<int>()),
+                "time.add_date" => AddDate(arg1.As<long>(), arg2.AsInteger(2), arg3.AsInteger(3), arg4.AsInteger(4)),
                 "regex.template_match" => RegexTemplateMatch(arg1.As<string>(), arg2.As<string>(), arg3.As<string>(), arg4.As<string>()),
                 _ => throw new NotImplementedException(context.FunctionName),
             };

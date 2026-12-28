@@ -1,5 +1,7 @@
 using System.Text.Json.Nodes;
 
+using OpaDotNet.Wasm.GoCompat;
+
 namespace OpaDotNet.Wasm.Tests.Common;
 
 internal class TestImportsAbi(ITestOutputHelper output) : DefaultOpaImportsAbi
@@ -30,7 +32,7 @@ internal class TestImportsAbi(ITestOutputHelper output) : DefaultOpaImportsAbi
 
     private static long Sleep(string duration)
     {
-        var d = ParseDurationNs(duration) ?? throw new FormatException();
+        var d = GoDuration.ParseNs(duration);
         Thread.Sleep(TimeSpan.FromTicks(d / TimeSpan.NanosecondsPerTick));
         return d;
     }

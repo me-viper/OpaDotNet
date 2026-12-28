@@ -502,48 +502,20 @@ public partial class DefaultOpaImportsAbi
     private const ulong Pi = (ulong)1u << (10 * 5);
     private const ulong Ei = (ulong)1u << (10 * 6);
 
-    private static decimal? UnitsParse(string x)
+    private static JsonNode? UnitsParse(string x)
     {
-        if (string.IsNullOrWhiteSpace(x))
-            throw new ArgumentException("No amount provided", nameof(x));
+        var amount = GoAmount.Parse(x.Replace("\"", string.Empty));
+        var unit = amount.Unit;
 
-        const decimal milli = 0.001m;
+        // Only the first letter is case-sensitive, so 'm' and 'M' are different units.
+        if (unit.Length > 1)
+            unit = $"{unit[0]}{unit[1..].ToLowerInvariant()}";
 
-        decimal? num = null;
-        var unit = string.Empty;
+        if (unit is "m")
+            return JsonNode.Parse(amount.Multiply(1, 1000));
 
-        x = x.Replace("\"", "");
-
-        if (x[0] == ' ')
-            throw new FormatException("Spaces not allowed in resource strings");
-
-        for (var i = x.Length - 1; i >= 0; i--)
+        var size = unit switch
         {
-            if (char.IsLetter(x[i]))
-                continue;
-
-            if (x[i] == ' ')
-                throw new FormatException("Spaces not allowed in resource strings");
-
-            // Parse straight to decimal: going through double leaks binary rounding errors (e.g. 1.2 => 1.19999...),
-            // and since .NET 11 the double => decimal conversion no longer rounds them away.
-            num = ParseUnitsAmount(x[.. (i + 1)], "Could not parse amount to a number");
-
-            if (i + 1 < x.Length)
-            {
-                unit = x[(i + 1) ..];
-                unit = $"{unit[0]}{unit[1..].ToLowerInvariant()}";
-            }
-
-            break;
-        }
-
-        if (num == null)
-            throw new FormatException("No amount provided");
-
-        decimal? n = unit switch
-        {
-            "m" => milli,
             "" => B,
             "k" or "K" => Kb,
             "ki" or "Ki" => Ki,
@@ -557,59 +529,17 @@ public partial class DefaultOpaImportsAbi
             "pi" or "Pi" => Pi,
             "e" or "E" => Eb,
             "ei" or "Ei" => Ei,
-            _ => throw new FormatException("No amount provided"),
+            _ => throw new FormatException($"Unit {unit} not recognized"),
         };
 
-        return n.Value * num.Value;
+        return JsonNode.Parse(amount.Multiply(size, 1));
     }
 
-    private static decimal ParseUnitsAmount(string s, string error)
+    private static BigIntJson UnitsParseBytes(string x)
     {
-        const NumberStyles styles = NumberStyles.Float | NumberStyles.AllowThousands;
+        var amount = GoAmount.Parse(x.Replace("\"", string.Empty).ToLowerInvariant());
 
-        if (decimal.TryParse(s, styles, CultureInfo.InvariantCulture, out var d))
-            return d;
-
-        // Out of decimal range or not a number at all: keep the previous behavior.
-        if (!double.TryParse(s, styles, CultureInfo.InvariantCulture, out var num))
-            throw new FormatException(error);
-
-        return (decimal)num;
-    }
-
-    private static ulong? UnitsParseBytes(string x)
-    {
-        if (string.IsNullOrWhiteSpace(x))
-            throw new ArgumentException("No byte amount provided", nameof(x));
-
-        decimal? num = null;
-        var unit = string.Empty;
-
-        x = x.Replace("\"", "");
-
-        if (x[0] == ' ')
-            throw new FormatException("Spaces not allowed in resource strings");
-
-        for (var i = x.Length - 1; i >= 0; i--)
-        {
-            if (char.IsLetter(x[i]))
-                continue;
-
-            if (x[i] == ' ')
-                throw new FormatException("Spaces not allowed in resource strings");
-
-            num = ParseUnitsAmount(x[.. (i + 1)], "Could not parse byte amount to a number");
-
-            if (i + 1 < x.Length)
-                unit = x[(i + 1) ..].ToLowerInvariant();
-
-            break;
-        }
-
-        if (num == null)
-            throw new FormatException("No byte amount provided");
-
-        ulong? n = unit switch
+        var size = amount.Unit switch
         {
             "" => B,
             "kb" or "k" => Kb,
@@ -624,12 +554,10 @@ public partial class DefaultOpaImportsAbi
             "pib" or "pi" => Pi,
             "eb" or "e" => Eb,
             "eib" or "ei" => Ei,
-            _ => throw new FormatException("No byte amount provided"),
+            _ => throw new FormatException($"Byte unit {amount.Unit} not recognized"),
         };
 
-        var result = n.Value * num.Value;
-
-        return decimal.ToUInt64(result);
+        return new(amount.MultiplyAndTruncate(size));
     }
 
     private static int[] NumbersRangeStep(int a, int b, int step)

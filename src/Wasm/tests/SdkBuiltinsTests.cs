@@ -25,13 +25,15 @@ public class SdkBuiltinsTests(ITestOutputHelper output) : SdkTestBase(output)
     [InlineData("""sprintf("%s", ["hi!"])""", "\"hi!\"")]
     [InlineData("""sprintf("%s", [10])""", "\"10\"")]
     [InlineData(
-        """sprintf("%s", [[1, "hi", 3]])""", """
+        """sprintf("%s", [[1, "hi", 3]])""",
+        """
         "[1, \"hi\", 3]"
         """
         )]
     [InlineData("""sprintf("%s", [{1,2,3}])""", "\"{1, 2, 3}\"")]
     [InlineData(
-        """sprintf("%s", [{"a": 1, "b": "b", "c": true}])""", """
+        """sprintf("%s", [{"a": 1, "b": "b", "c": true}])""",
+        """
         "{\"a\": 1, \"b\": \"b\", \"c\": true}"
         """
         )]
@@ -326,6 +328,7 @@ public class SdkBuiltinsTests(ITestOutputHelper output) : SdkTestBase(output)
     [InlineData("""uuid.parse("f47ac10b-58cc-7372-8567-0e02b2c3d479")""", """{"variant":"RFC4122","version":7}""")]
     [InlineData("""uuid.parse("f47ac10b-58cc-b372-8567-0e02b2c3d479")""", """{"variant":"RFC4122","version":11}""")]
     [InlineData("""uuid.parse("urn:uuid:f47ac10b-58cc-b372-8567-0e02b2c3d479")""", """{"variant":"RFC4122","version":11}""")]
+
     // Expected values below are uuid.parse results from OPA v1.22.0.
     [InlineData(
         """uuid.parse("000003e8-48b9-21ee-b200-325096b39f47")""",
@@ -406,34 +409,40 @@ public class SdkBuiltinsTests(ITestOutputHelper output) : SdkTestBase(output)
     [InlineData(
         """
         net.cidr_contains_matches(["127.0.0.64/24", "10.0.0.64/24"], ["127.0.0.64/26", "127.0.0.1", "10.0.0.100", "1.0.0.1"])
-        """, "{[0, 0], [0, 1], [1, 2]}"
+        """,
+        "{[0, 0], [0, 1], [1, 2]}"
         )]
     [InlineData("""net.cidr_contains_matches("1.1.1.0/24", "1.1.1.128")""", """{["1.1.1.0/24", "1.1.1.128"]}""")]
     [InlineData("""net.cidr_contains_matches(["1.1.1.0/24", "1.1.2.0/24"], "1.1.1.128")""", """{[0, "1.1.1.128"]}""")]
     [InlineData(
         """
         net.cidr_contains_matches([["1.1.0.0/16", "foo"], "1.1.2.0/24"], ["1.1.1.128", ["1.1.254.254", "bar"]])
-        """, """{[0, 0], [0, 1]}"""
+        """,
+        """{[0, 0], [0, 1]}"""
         )]
     [InlineData(
         """
         net.cidr_contains_matches([["1.1.0.0/16", "foo", 1], "1.1.2.0/24"], {"x": "1.1.1.128", "y": ["1.1.254.254", "bar"]})
-        """, """{[0, "x"], [0, "y"]}"""
+        """,
+        """{[0, "x"], [0, "y"]}"""
         )]
     [InlineData(
         """
         net.cidr_contains_matches([["1.1.2.0/24", "foo", 1], "1.1.0.0/16"], {"x": "1.1.1.128", "y": ["1.1.254.254", "bar"]})
-        """, """{[1, "x"], [1, "y"]}"""
+        """,
+        """{[1, "x"], [1, "y"]}"""
         )]
     [InlineData(
         """
         net.cidr_contains_matches({["1.1.0.0/16", "foo", 1], "1.1.2.0/24"}, {"x": "1.1.1.128", "y": ["1.1.254.254", "bar"]})
-        """, """{[["1.1.0.0/16", "foo", 1], "x"], [["1.1.0.0/16", "foo", 1], "y"]}"""
+        """,
+        """{[["1.1.0.0/16", "foo", 1], "x"], [["1.1.0.0/16", "foo", 1], "y"]}"""
         )]
     [InlineData(
         """
         net.cidr_contains_matches({["1.1.2.0/24", "foo", 1], "1.1.0.0/16"}, {"x": "1.1.1.128", "y": ["1.1.254.254", "bar"]})
-        """, """{["1.1.0.0/16", "x"], ["1.1.0.0/16", "y"]}"""
+        """,
+        """{["1.1.0.0/16", "x"], ["1.1.0.0/16", "y"]}"""
         )]
     public async Task NetCidrContainsMatchesObjects(string func, string expected)
     {
@@ -1027,6 +1036,225 @@ public class SdkBuiltinsTests(ITestOutputHelper output) : SdkTestBase(output)
         var actual = await EvaluateInputAsync($"sprintf(\"{format}\", [input.v])", value);
 
         Assert.Equal(expected, actual.GetValue<string>());
+    }
+
+    // Expected values are from OPA v1.22.2.
+    [Theory]
+    [InlineData("%05d", "42", "00042")]
+    [InlineData("%05d", "-42", "-0042")]
+    [InlineData("%5d", "-42", "  -42")]
+    [InlineData("%08.3f", "-12.34", "-012.340")]
+    [InlineData("%8.3f", "12.34", "  12.340")]
+    [InlineData("%012f", "1.5", "00001.500000")]
+    [InlineData("%12f", "1.5", "    1.500000")]
+    [InlineData("%10.3d", "42", "       042")]
+    [InlineData("%010.3d", "42", "       042")]
+    [InlineData("%010b", "5", "0000000101")]
+    [InlineData("%05v", "-7", "-0007")]
+    [InlineData("%08x", "255", "000000ff")]
+    [InlineData("%05s", "\"é\"", "0000é")]
+    [InlineData("%05v", "\"ab\"", "000ab")]
+    [InlineData("%8x", "\"é\"", "    c3a9")]
+    [InlineData("%.0s", "\"abc\"", "")]
+    [InlineData("%.2v", "\"😀😀😀\"", "😀😀")]
+    [InlineData("%4s", "\"😀\"", "   😀")]
+    [InlineData("%.10s", "\"ab\"", "ab")]
+    [InlineData("%.3s", "[\"ab\"]", "[\"a")]
+    [InlineData("%x", "[\"ab\"]", "5b226162225d")]
+    [InlineData("%X", "null", "6E756C6C")]
+    [InlineData("%x", "true", "74727565")]
+    [InlineData("%x", "\"\"", "")]
+    public async Task SprintfWidthAndPrecisionAsync(string format, string value, string expected)
+    {
+        var actual = await EvaluateInputAsync($"sprintf(\"{format}\", [input.v])", value);
+
+        Assert.Equal(expected, actual.GetValue<string>());
+    }
+
+    // Expected values are from OPA v1.22.2.
+    [Theory]
+    [InlineData("1h30m", "5400000000000")]
+    [InlineData("+1.5h", "5400000000000")]
+    [InlineData("-1d", "-86400000000000")]
+    [InlineData("1.5d", "129600000000000")]
+    [InlineData("1.d", "86400000000000")]
+    [InlineData("0.1d", "8640000000000")]
+    [InlineData("1y2w3d4h5m6s7ms8us9ns", "33019506007008009")]
+    [InlineData("1.123456789s", "1123456789")]
+    [InlineData(".5s", "500000000")]
+    [InlineData("5.s", "5000000000")]
+    [InlineData("-0", "0")]
+    [InlineData("1μs", "1000")]
+    [InlineData("1.00000000001h", "3600000000036")]
+    [InlineData("-9223372036854775808ns", "-9223372036854775808")]
+    [InlineData("0.0000001d", "8640000")]
+    [InlineData("100000d", "8640000000000000000")]
+    public async Task TimeParseDurationNsAsync(string value, string expected)
+    {
+        var actual = await EvaluateInputAsync("sprintf(\"%v\", [time.parse_duration_ns(input.v)])", JsonSerializer.Serialize(value));
+
+        Assert.Equal(expected, actual.GetValue<string>());
+    }
+
+    // Expected values are from OPA v1.22.2.
+    [Theory]
+    [InlineData(-1L, 0, 0, 0, "-1")]
+    [InlineData(-1L, 0, 1, 0, "2678399999999999")]
+    [InlineData(-86400000000001L, 0, -1, 0, "-2678400000000001")]
+    [InlineData(1672575347123456789L, 1, 2, 3, "1709554547123456789")]
+    [InlineData(951782400000000000L, 0, 12, 0, "983404800000000000")]
+    [InlineData(951782400000000000L, 0, -1, -1, "949017600000000000")]
+    [InlineData(0L, -100, 1200, 0, "0")]
+    [InlineData(0L, 0, -25, 0, "-65836800000000000")]
+    [InlineData(0L, 10000, -120000, 31, "2678400000000000")]
+    [InlineData(0L, 0, 0, -106751, "-9223286400000000000")]
+    [InlineData(1709164800000000001L, -4, 48, 366, "1740787200000000001")]
+    public async Task TimeAddDateAsync(long ns, int years, int months, int days, string expected)
+    {
+        var actual = await EvaluateInputAsync(
+            "sprintf(\"%v\", [time.add_date(input.v[0], input.v[1], input.v[2], input.v[3])])",
+            $"[{ns}, {years}, {months}, {days}]"
+            );
+
+        Assert.Equal(expected, actual.GetValue<string>());
+    }
+
+    // Expected values are from OPA v1.22.2.
+    [Theory]
+    [InlineData("2024-01-01T00:00:00.12345678Z", "1704067200123456780")]
+    [InlineData("2024-01-01T00:00:00.1234567891Z", "1704067200123456789")]
+    [InlineData("2024-01-01T00:00:00.000000010+02:00", "1704060000000000010")]
+    [InlineData("1969-12-31T23:59:59.999999999Z", "-1")]
+    public async Task TimeParseRfc3339NsFractionAsync(string value, string expected)
+    {
+        var actual = await EvaluateInputAsync("sprintf(\"%v\", [time.parse_rfc3339_ns(input.v)])", JsonSerializer.Serialize(value));
+
+        Assert.Equal(expected, actual.GetValue<string>());
+    }
+
+    // Expected values are from OPA v1.22.2.
+    [Theory]
+    [InlineData("2006-01-02 15:04 Z07:00", "2024-01-01 10:20 Z", "1704104400000000000")]
+    [InlineData("2006-01-02 15:04 Z07:00", "2024-01-01 10:20 +02:00", "1704097200000000000")]
+    [InlineData("2006-01-02 15:04 Z0700", "2024-01-01 10:20 Z", "1704104400000000000")]
+    [InlineData("2006-01-02T15:04:05.000000000Z07:00", "2024-01-01T00:00:00.000000001Z", "1704067200000000001")]
+    public async Task TimeParseNsLayoutAsync(string layout, string value, string expected)
+    {
+        var actual = await EvaluateInputAsync(
+            "sprintf(\"%v\", [time.parse_ns(input.v[0], input.v[1])])",
+            JsonSerializer.Serialize(new[] { layout, value })
+            );
+
+        Assert.Equal(expected, actual.GetValue<string>());
+    }
+
+    // Expected values are from OPA v1.22.2.
+    [Theory]
+    [InlineData("1.2m", "0.0012")]
+    [InlineData("-5", "-5")]
+    [InlineData("+5", "5")]
+    [InlineData(".5", "0.5")]
+    [InlineData("5.", "5")]
+    [InlineData("1e3k", "1000000")]
+    [InlineData("1E2", "100")]
+    [InlineData("1e-2", "0.01")]
+    [InlineData("1.5e3Ki", "1536000")]
+    [InlineData("1e", "1000000000000000000")]
+    [InlineData("1E", "1000000000000000000")]
+    [InlineData("0.00000000005", "0.0000000001")]
+    [InlineData("0.00000000004", "0")]
+    [InlineData("-0.00000000005", "-0.0000000001")]
+    [InlineData("1.23456789012345", "1.2345678901")]
+    [InlineData("12345678901234567890123", "12345678901234567890123")]
+    [InlineData("0e999999", "0")]
+    [InlineData("1.5Gi", "1610612736")]
+    [InlineData("1e+2", "100")]
+    public async Task UnitsParseAmountAsync(string value, string expected)
+    {
+        var actual = await EvaluateInputAsync("sprintf(\"%v\", [units.parse(input.v)])", JsonSerializer.Serialize(value));
+
+        Assert.Equal(expected, actual.GetValue<string>());
+    }
+
+    // Expected values are from OPA v1.22.2.
+    [Theory]
+    [InlineData("1.2kib", "1228")]
+    [InlineData("-1.5k", "-1500")]
+    [InlineData("0.3m", "300000")]
+    [InlineData("123456789012345678901234567890", "123456789012345678899921813504")]
+    [InlineData("1e25", "10000000000000000000000000")]
+    [InlineData("1.1gib", "1181116006")]
+    [InlineData("0.1eib", "115292150460684697")]
+    [InlineData("1E", "1000000000000000000")]
+    [InlineData("1e3kb", "1000000")]
+    [InlineData("99999999999999999999.9k", "100000000000000000000000")]
+    [InlineData("0", "0")]
+    [InlineData("0.9", "0")]
+    [InlineData("5.mb", "5000000")]
+    [InlineData("2.3tb", "2300000000000")]
+    [InlineData("1.005k", "1005")]
+    public async Task UnitsParseBytesAmountAsync(string value, string expected)
+    {
+        var actual = await EvaluateInputAsync("sprintf(\"%v\", [units.parse_bytes(input.v)])", JsonSerializer.Serialize(value));
+
+        Assert.Equal(expected, actual.GetValue<string>());
+    }
+
+    // Expected values are from OPA v1.22.2.
+    [Theory]
+    [InlineData("time.parse_duration_ns", "")]
+    [InlineData("time.parse_duration_ns", "-")]
+    [InlineData("time.parse_duration_ns", "1")]
+    [InlineData("time.parse_duration_ns", "1.2.3d")]
+    [InlineData("time.parse_duration_ns", "1 h")]
+    [InlineData("time.parse_duration_ns", ".h")]
+    [InlineData("time.parse_duration_ns", ".d")]
+    [InlineData("time.parse_duration_ns", "1dd")]
+    [InlineData("time.parse_duration_ns", "0d1")]
+    [InlineData("time.parse_duration_ns", "1D")]
+    [InlineData("time.parse_duration_ns", "1e3d")]
+    [InlineData("time.parse_duration_ns", "106752d")]
+    [InlineData("time.parse_duration_ns", "1x")]
+    [InlineData("time.parse_duration_ns", "1x2d")]
+    [InlineData("units.parse", "")]
+    [InlineData("units.parse", "1 k")]
+    [InlineData("units.parse", "k")]
+    [InlineData("units.parse", "1-2")]
+    [InlineData("units.parse", "1b")]
+    [InlineData("units.parse", "1..2")]
+    [InlineData("units.parse", ".")]
+    [InlineData("units.parse", "-")]
+    [InlineData("units.parse", "1kk")]
+    [InlineData("units.parse", "+-1")]
+    [InlineData("units.parse", "1e1e1")]
+    [InlineData("units.parse", "--1")]
+    [InlineData("units.parse_bytes", "")]
+    [InlineData("units.parse_bytes", "1 k")]
+    [InlineData("units.parse_bytes", "k")]
+    [InlineData("units.parse_bytes", "1-2")]
+    [InlineData("units.parse_bytes", "1b")]
+    [InlineData("units.parse_bytes", "1..2")]
+    [InlineData("units.parse_bytes", ".")]
+    [InlineData("units.parse_bytes", "-")]
+    [InlineData("units.parse_bytes", "1kk")]
+    [InlineData("units.parse_bytes", "+-1")]
+    [InlineData("units.parse_bytes", "1e1e1")]
+    [InlineData("units.parse_bytes", "--1")]
+    public async Task InvalidAmountAsync(string func, string value)
+    {
+        await Assert.ThrowsAsync<OpaBuiltinException>(() => EvaluateInputAsync($"{func}(input.v)", JsonSerializer.Serialize(value))
+            );
+    }
+
+    // Expected values are from OPA v1.22.2.
+    [Theory]
+    [InlineData("::ffff:10.0.0.0/104", "10.0.0.0/8")]
+    [InlineData("::ffff:10.0.0.1", "10.0.0.1/8")]
+    public async Task CidrMergeMappedIpAsync(string value, string expected)
+    {
+        var actual = await EvaluateInputAsync("net.cidr_merge([input.v])", JsonSerializer.Serialize(value));
+
+        AssertJson($"[\"{expected}\"]", actual);
     }
 
     // Expected values are from OPA v1.22.2.

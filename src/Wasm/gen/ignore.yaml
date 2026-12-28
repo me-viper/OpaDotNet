@@ -96,6 +96,7 @@
   - globsmatch/
   - providers-aws-sign_req/
   - rendertemplate/
+  - jsonpointerescape/
   - regoparsemodule/
 
 - reason: WASM SDK specifics
@@ -111,6 +112,16 @@
   - wasm/additive \(negative\)
   - wasm/object dereference \(negative\)
   - jsonbuiltins/unmarshal number (beyond the supported|with too big an) exponent is undefined
+  - lookups in an or reach the rule from any of the collections
+
+- reason: 'Built-ins compiled into WASM by OPA behave differently'
+  regex:
+  - base64builtins/base64 is_valid unpadded input of invalid length
+  - jsonbuiltins/a lone surrogate (escape in input|in a string)
+  - jsonbuiltins/json.unmarshal replaces a lone surrogate
+  - netcidrcontains/bare ipv[46] address is not a cidr
+  - netcidrintersects/bare ipv[46] address
+  - 'strings/indexof: empty search string'
 
 - reason: WTF???
   regex:

@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Globalization;
 using System.Reflection;
 using System.Text.Json.Nodes;
 
@@ -83,6 +84,24 @@ public class BuiltinArg
         {
             throw new OpaBuiltinException(OpaBuiltinException.Type, ex.Message);
         }
+    }
+
+    /// <summary>
+    /// Reads integer number. Like in OPA, numbers without a fractional part (e.g. <c>1.0</c>) are integers too.
+    /// </summary>
+    internal int AsInteger(int position)
+    {
+        if (RawJson is not JsonValue jv || jv.GetValueKind() != JsonValueKind.Number)
+            throw new OpaBuiltinException(OpaBuiltinException.Type, $"Operand {position} must be number");
+
+        if (!decimal.TryParse(RawJsonString, NumberStyles.Float, CultureInfo.InvariantCulture, out var result)
+            || !decimal.IsInteger(result)
+            || result is < int.MinValue or > int.MaxValue)
+        {
+            throw new OpaBuiltinException(OpaBuiltinException.Type, $"Operand {position} must be integer number");
+        }
+
+        return (int)result;
     }
 
     private static MethodInfo _getValue = typeof(JsonValue).GetMethod(nameof(JsonValue.GetValue))!;

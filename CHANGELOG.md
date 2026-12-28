@@ -59,6 +59,19 @@
 * Use `VerificationKeyPath` if `VerificationKey` is empty
 * Always throw `BundleSignatureValidationException` if the signature or the verification key is malformed
 * Support ECDSA public keys in PEM format in `io.jwt.*`
+* **Breaking:** Fix `time.add_date` to roll over like OPA instead of using the last day of the month: a month after
+  January 31 is March 3. Keep nanoseconds and accept whole numbers with a fractional part (e.g. `1.0`)
+* Support `d`, `w` and `y` units and compound durations (e.g. `1d2h30m`) in `time.parse_duration_ns`, fail on overflow
+* Fix `time.parse_rfc3339_ns` and `time.parse_ns` returning wrong nanoseconds for fractions with leading zeros or
+  8 digits, support more than 9 digits
+* Fix `time.parse_ns` failing for custom layouts with `Z07:00` or `-07:00`
+* **Breaking:** Fix `sprintf` width and precision to match OPA: pad with zeros if width starts with `0`, count code points
+  and not UTF-16 characters, truncate strings to the precision
+* Support strings and other non-numeric values with `%x` and `%X` in `sprintf`
+* **Breaking:** Fix `units.parse` and `units.parse_bytes` to match OPA: support exponents and numbers of any size, reject
+  the ones with too large exponents, round to 10 fractional digits. `units.parse_bytes` supports negative numbers
+* **Breaking:** `net.cidr_contains_matches` rejects bare IP addresses in the first argument
+* Fix `net.cidr_merge` to treat IPv4-mapped IPv6 addresses as IPv4
 
 ### OpaDotNet.Extensions.AspNetCore v4.0.1
 
@@ -75,6 +88,9 @@
 ### OpaDotNet.Compilation.Interop v3.0.0
 
 * **Breaking:** Remove net8.0 and net9.0 support
+* Support OPA SDK v1.23.3
+* **Security:** Policies calling `json.is_valid` must be recompiled: modules compiled by OPA before v1.23.3 can corrupt
+  their memory and return wrong results for later evaluations (GHSA-7f3v-xhx9-r8wj)
 
 ## OpaDotNet 2026.2.2
 

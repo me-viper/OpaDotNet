@@ -14,7 +14,7 @@ public partial class DefaultOpaImportsAbi
 {
     private record CidrOrIp(IPNetwork2 Net, JsonNode Key)
     {
-        private static CidrOrIp Parse(JsonNode? node, JsonSerializerOptions options, object? key = null)
+        private static CidrOrIp Parse(JsonNode? node, JsonSerializerOptions options, bool allowIp, object? key = null)
         {
             static JsonNode MakeKey(object key)
             {
@@ -27,7 +27,7 @@ public partial class DefaultOpaImportsAbi
             if (node is JsonValue jv)
             {
                 var k = key == null ? jv : MakeKey(key);
-                return new(ParseNetwork(jv.GetValue<string>()), k);
+                return new(ParseNetwork(jv.GetValue<string>(), allowIp), k);
             }
 
             if (node is JsonArray ja)
@@ -50,13 +50,13 @@ public partial class DefaultOpaImportsAbi
                 }
 
                 var k = key == null ? ja : MakeKey(key);
-                return new(ParseNetwork(net), k);
+                return new(ParseNetwork(net, allowIp), k);
             }
 
             throw new FormatException($"Format {node} is not supported");
         }
 
-        public static List<CidrOrIp> ParseAll(JsonNode node, JsonSerializerOptions options)
+        public static List<CidrOrIp> ParseAll(JsonNode node, JsonSerializerOptions options, bool allowIp)
         {
             var result = new List<CidrOrIp>();
 
@@ -68,27 +68,27 @@ public partial class DefaultOpaImportsAbi
                         throw new FormatException($"Format {node} is not supported");
 
                     foreach (var s in set.Set)
-                        result.Add(Parse(s, options, s));
+                        result.Add(Parse(s, options, allowIp, s));
 
                     return result;
                 }
 
                 for (var i = 0; i < ja.Count; i++)
-                    result.Add(Parse(ja[i], options, i));
+                    result.Add(Parse(ja[i], options, allowIp, i));
 
                 return result;
             }
 
             if (node is JsonValue jv)
             {
-                result.Add(Parse(jv, options));
+                result.Add(Parse(jv, options, allowIp));
                 return result;
             }
 
             if (node is JsonObject jo)
             {
                 foreach (var (key, n) in jo)
-                    result.Add(Parse(n, options, key));
+                    result.Add(Parse(n, options, allowIp, key));
 
                 return result;
             }
@@ -102,8 +102,8 @@ public partial class DefaultOpaImportsAbi
         if (cidrs == null || cidrOrIps == null)
             return null;
 
-        var x = CidrOrIp.ParseAll(cidrs, options).ToArray();
-        var y = CidrOrIp.ParseAll(cidrOrIps, options).ToArray();
+        var x = CidrOrIp.ParseAll(cidrs, options, false).ToArray();
+        var y = CidrOrIp.ParseAll(cidrOrIps, options, true).ToArray();
 
         return CidrContainsMatches(x, y);
     }
@@ -214,6 +214,9 @@ public partial class DefaultOpaImportsAbi
     {
         if (IPAddress.TryParse(cidr, out var ip))
         {
+            if (ip.IsIPv4MappedToIPv6)
+                ip = ip.MapToIPv4();
+
             if (ip.AddressFamily == AddressFamily.InterNetworkV6)
                 throw new FormatException("IPv6 invalid: needs prefix length");
 
@@ -229,12 +232,18 @@ public partial class DefaultOpaImportsAbi
             return (new IPNetwork2(ip, prefix), ip);
         }
 
-        return (IPNetwork2.Parse(cidr), null);
+        var net = IPNetwork2.Parse(cidr);
+
+        // Go doesn't distinguish IPv4-mapped IPv6 addresses from IPv4 ones.
+        if (net.Network.IsIPv4MappedToIPv6 && net.Cidr >= 96)
+            net = new IPNetwork2(net.Network.MapToIPv4(), (byte)(net.Cidr - 96));
+
+        return (net, null);
     }
 
-    private static IPNetwork2 ParseNetwork(string cidrOrIp)
+    private static IPNetwork2 ParseNetwork(string cidrOrIp, bool allowIp)
     {
-        if (TryParseNetwork(cidrOrIp, out var result))
+        if ((allowIp || cidrOrIp.Contains('/')) && TryParseNetwork(cidrOrIp, out var result))
             return result;
 
         throw new FormatException($"Invalid IP/CIDR format '{cidrOrIp}'");

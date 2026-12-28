@@ -4,8 +4,6 @@ namespace OpaDotNet.Wasm.GoCompat;
 
 internal readonly struct DateTimeOffsetEx
 {
-    private const int NanosecondsInFraction = 1_000_000;
-
     public DateTimeOffset Date { get; }
 
     public byte TicksFraction { get; }
@@ -14,15 +12,9 @@ internal readonly struct DateTimeOffsetEx
     /// Creates new instance of <see cref="DateTimeOffsetEx"/>
     /// </summary>
     /// <param name="date">Base date.</param>
-    /// <param name="fraction">Everything that is less than second.</param>
+    /// <param name="fraction">Nanoseconds to add to the base date.</param>
     public DateTimeOffsetEx(DateTimeOffset date, uint fraction)
     {
-        if (fraction > 0)
-        {
-            while (fraction < NanosecondsInFraction)
-                fraction *= 10;
-        }
-
         Date = date.AddTicks(fraction / TimeSpan.NanosecondsPerTick);
         TicksFraction = (byte)(fraction % 100);
     }
@@ -136,8 +128,16 @@ internal readonly struct DateTimeOffsetEx
         if (end - start <= 7)
             return new(ParseRfc3339(s), 0);
 
-        if (!uint.TryParse(s[start..end], out var fractionNs))
+        const int nsDigits = 9;
+
+        // Like Go, ignore everything smaller than a nanosecond.
+        var digits = s[start..Math.Min(end, start + nsDigits)];
+
+        if (!uint.TryParse(digits, NumberStyles.None, CultureInfo.InvariantCulture, out var fractionNs))
             throw new FormatException("Invalid fraction");
+
+        for (var j = digits.Length; j < nsDigits; j++)
+            fractionNs *= 10;
 
         // Get date without fraction.
         var snf = string.Concat(s[..(start - 1)], s[end..]);

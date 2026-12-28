@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json.Nodes;
 
 using OpaDotNet.Wasm.GoCompat;
@@ -98,11 +97,52 @@ public partial class DefaultOpaImportsAbi
 
     private static long AddDate(long ns, int years, int months, int days)
     {
-        return DateTimeExtensions.FromEpochNs(ns)
-            .AddYears(years)
-            .AddMonths(months)
-            .AddDays(days)
-            .ToSafeEpochNs();
+        const long nsPerDay = TimeSpan.TicksPerDay * TimeSpan.NanosecondsPerTick;
+
+        var (day, time) = Math.DivRem(ns, nsPerDay);
+
+        // Time before the epoch.
+        if (time < 0)
+        {
+            day--;
+            time += nsPerDay;
+        }
+
+        var date = DateOnly.FromDateTime(DateTime.UnixEpoch).AddDays((int)day);
+
+        // Unlike dotnet, Go doesn't stick to the last day of the month: Jan 31 plus one month is Mar 3 and not Feb 28.
+        var month = date.Month - 1L + months;
+        var year = date.Year + (long)years + Math.DivRem(month, 12, out month);
+
+        if (month < 0)
+        {
+            month += 12;
+            year--;
+        }
+
+        var result = (Int128)(DaysSinceEpoch(year, month + 1) + date.Day - 1 + days) * nsPerDay + time;
+
+        if (result < long.MinValue || result > long.MaxValue)
+            throw new InvalidOperationException("Time outside of valid range");
+
+        return (long)result;
+    }
+
+    // Number of days before the first day of the month, supports years dotnet doesn't.
+    private static long DaysSinceEpoch(long year, long month)
+    {
+        // Years start in March, so the leap day is the last day of the year.
+        if (month <= 2)
+        {
+            year--;
+            month += 12;
+        }
+
+        var era = (long)Math.Floor(year / 400m);
+        var yearOfEra = year - era * 400;
+        var dayOfYear = (153 * (month - 3) + 2) / 5;
+
+        return era * 146_097 + yearOfEra * 365 + yearOfEra / 4 - yearOfEra / 100 + dayOfYear - 719_468;
     }
 
     private static string Weekday(JsonNode? nsArg)
@@ -127,50 +167,6 @@ public partial class DefaultOpaImportsAbi
     {
         var result = DateTimeExtensions.FromEpochNs(ns);
         return result.DayOfWeek.ToString("G");
-    }
-
-    internal static long? ParseDurationNs(string duration)
-    {
-        double time;
-
-        // Valid time units are "ns", "us" (or "µs"), "ms", "s", "m", "h".
-        if (duration[^2..] == "ms")
-        {
-            time = double.Parse(duration[..^2], CultureInfo.InvariantCulture);
-            return (long)TimeSpan.FromMilliseconds(time).TotalNanoseconds;
-        }
-
-        if (duration[^2..] == "us" || duration[^2..] == "µs")
-        {
-            time = double.Parse(duration[..^2], CultureInfo.InvariantCulture);
-            return (long)TimeSpan.FromMicroseconds(time).TotalNanoseconds;
-        }
-
-        if (duration[^2..] == "ns")
-        {
-            time = double.Parse(duration[..^2], CultureInfo.InvariantCulture);
-            return (long)time;
-        }
-
-        if (duration[^1] == 'h')
-        {
-            time = double.Parse(duration[..^1], CultureInfo.InvariantCulture);
-            return (long)TimeSpan.FromHours(time).TotalNanoseconds;
-        }
-
-        if (duration[^1] == 'm')
-        {
-            time = double.Parse(duration[..^1], CultureInfo.InvariantCulture);
-            return (long)TimeSpan.FromMinutes(time).TotalNanoseconds;
-        }
-
-        if (duration[^1] == 's')
-        {
-            time = double.Parse(duration[..^1], CultureInfo.InvariantCulture);
-            return (long)TimeSpan.FromSeconds(time).TotalNanoseconds;
-        }
-
-        return null;
     }
 
     private static long? ParseRfc3339Ns(string s) => DateTimeOffsetEx.ParseRfc3339Ns(s).ToSafeEpochNs();

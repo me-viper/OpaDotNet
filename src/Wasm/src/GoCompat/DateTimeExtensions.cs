@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Runtime.CompilerServices;
-using System.Text.RegularExpressions;
 
 using OpaDotNet.Wasm.Internal;
 
@@ -345,7 +344,7 @@ internal static class DateTimeExtensions
                     var parse = s.Slice(parseIndex, chunk.Fmt.Length);
                     nanoseconds = uint.Parse(parse);
                     formatBuilder.Append(parse);
-                    parseIndex += parse.Length - 1;
+                    parseIndex += parse.Length;
 
                     continue;
                 }
@@ -422,8 +421,19 @@ internal static class DateTimeExtensions
 
                 if (chunk.Fmt.StartsWith("Z") && chunk.Fmt.Length > 2)
                 {
+                    // Layouts starting with Z accept it instead of the offset.
+                    if (chunk.Fmt[1] == 'U' && parseIndex < s.Length && s[parseIndex] == 'Z')
+                    {
+                        formatBuilder.AppendQuoted("Z");
+                        parseIndex++;
+
+                        continue;
+                    }
+
                     var offset = chunk.Fmt[2..];
-                    var parse = s.Slice(parseIndex, offset.Length + 1);
+
+                    // Sign and offset without characters used for escaping.
+                    var parse = s.Slice(parseIndex, offset.Length - offset.Count('\\') + 1);
 
                     var offsetStyle = TimeSpanStyles.None;
 
