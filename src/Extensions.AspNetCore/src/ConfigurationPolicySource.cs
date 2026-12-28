@@ -27,8 +27,7 @@ public class ConfigurationPolicySource : OpaPolicySource
         _compiler = compiler;
 
         _opts = policy.CurrentValue;
-        _policyChangeMonitor = policy.OnChange(
-            p =>
+        _policyChangeMonitor = policy.OnChange(p =>
             {
                 try
                 {

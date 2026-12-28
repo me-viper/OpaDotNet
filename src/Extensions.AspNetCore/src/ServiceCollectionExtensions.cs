@@ -24,8 +24,7 @@ public static class ServiceCollectionExtensions
 
         builder.Services
             .AddOptions<OpaAuthorizationOptions>()
-            .PostConfigure(
-                p => { jsonOptions.Invoke(p.EngineOptions.SerializationOptions); }
+            .PostConfigure(p => { jsonOptions.Invoke(p.EngineOptions.SerializationOptions); }
                 );
 
         return builder;
@@ -176,8 +175,7 @@ public static class ServiceCollectionExtensions
     {
         services.AddOptions();
         services.TryAddSingleton<OpaEvaluatorPoolProvider>();
-        services.TryAddSingleton<IAuthorizationPolicyProvider>(
-            p => new OpaPolicyProvider(
+        services.TryAddSingleton<IAuthorizationPolicyProvider>(p => new OpaPolicyProvider(
                 p.GetRequiredService<IOptions<AuthorizationOptions>>(),
                 p.GetRequiredService<IOptions<OpaAuthorizationOptions>>()
                 )

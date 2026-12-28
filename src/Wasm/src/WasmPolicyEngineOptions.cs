@@ -20,7 +20,10 @@ public class WasmPolicyEngineOptions
     /// <summary>
     /// Default engine options.
     /// </summary>
-    public static WasmPolicyEngineOptions Default { get => new(); }
+    public static WasmPolicyEngineOptions Default
+    {
+        get => new();
+    }
 
     /// <summary>
     /// Creates default engine options.

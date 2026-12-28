@@ -146,7 +146,7 @@ public class RegoCliCompiler : IRegoCompiler
                 {
                     sourceFile.Delete();
                 }
-                catch(Exception ex)
+                catch (Exception ex)
                 {
                     _logger.LogWarning(ex, "Failed to remove build artifacts");
                 }
@@ -247,7 +247,7 @@ public class RegoCliCompiler : IRegoCompiler
                 {
                     sourceFile.Delete();
                 }
-                catch(Exception ex)
+                catch (Exception ex)
                 {
                     _logger.LogWarning(ex, "Failed to remove build artifacts");
                 }

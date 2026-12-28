@@ -133,7 +133,7 @@ internal class OpaCliWrapper
 
         var code = await Run(
             CreateProcess("check", args.ToString()),
-            _ => {},
+            _ => { },
             p => err.AppendLine(p),
             args.SourcePath,
             false,

@@ -10,8 +10,7 @@ internal class ConfigureOpaAuthorizationOptions(IServiceProvider serviceProvider
 {
     public void Configure(OpaAuthorizationOptions options)
     {
-        options.EngineOptions.ConfigureBuiltins(
-            p =>
+        options.EngineOptions.ConfigureBuiltins(p =>
             {
                 p.DefaultBuiltins = serviceProvider.GetRequiredService<IOpaImportsAbi>();
 

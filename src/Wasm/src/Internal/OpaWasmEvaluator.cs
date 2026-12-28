@@ -1,11 +1,12 @@
 using OpaDotNet.Wasm.Features;
+using OpaDotNet.Wasm.Internal.V10;
 using OpaDotNet.Wasm.Rego;
 
 using Wasmtime;
 
 namespace OpaDotNet.Wasm.Internal;
 
-using EngineV10 = V10.EngineImpl<V10.OpaExportsAbi>;
+using EngineV10 = EngineImpl<OpaExportsAbi>;
 using EngineV12 = V12.EngineImpl<V12.OpaExportsAbi>;
 using EngineV13 = V13.EngineImpl<V13.OpaExportsAbi>;
 
@@ -288,7 +289,7 @@ internal sealed class OpaWasmEvaluator : IOpaEvaluator
         _importsAbi.Reset();
         _store.GC();
 
-       ResetCancellation();
+        ResetCancellation();
     }
 
     private void ResetCancellation()
