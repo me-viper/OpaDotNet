@@ -396,4 +396,8 @@ public partial class DefaultOpaImportsAbi
 
         return result.ToString();
     }
+
+    // Order matters: '~' has to be escaped first, otherwise the one from "~1" is escaped again.
+    private static string JsonPointerEscape(string token)
+        => token.Replace("~", "~0", StringComparison.Ordinal).Replace("/", "~1", StringComparison.Ordinal);
 }

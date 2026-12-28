@@ -46,7 +46,7 @@ Below is the list of supported OPA built-in functions as for version v1.23.3 alo
 | [json.patch](https://www.openpolicyagent.org/docs/policy-reference/builtins/object#builtin-object-jsonpatch)                                   | :white_check_mark: | v1.2.0            |
 | [json.verify_schema](https://www.openpolicyagent.org/docs/policy-reference/builtins/object#builtin-object-jsonverify_schema)                   | :white_check_mark: | v1.2.0            |
 | [json.marshal_with_options](https://www.openpolicyagent.org/docs/policy-reference/builtins/encoding#builtin-encoding-jsonmarshal_with_options) | :white_check_mark: | v3.1.0            |
-| [json.pointer_escape](https://www.openpolicyagent.org/docs/policy-reference/builtins/object#builtin-object-jsonpointer_escape)                 | -                  | -                 |
+| [json.pointer_escape](https://www.openpolicyagent.org/docs/policy-reference/builtins/object#builtin-object-jsonpointer_escape)                 | :white_check_mark: | v4.0.0            |
 
 \* Due to differences in JSON Schema libraries reported schema validation errors might differ from native.
 
