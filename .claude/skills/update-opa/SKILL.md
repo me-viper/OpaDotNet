@@ -51,10 +51,9 @@ isn't possible locally, say so and rely on CI's `opa-native.yaml` job instead of
 It replaces `src/Wasm/tests/SdkV1/v1` with the upstream test cases for the new version, stages them and lists changed
 files.
 
-Set `OpaCapabilities` in `src/Wasm/tests/SdkV1/SdkV1Tests.cs` to the new OPA version. The test cases are compiled with the
+Set `DefaultCapabilities` in `src/Testing/src/Utils.cs` to the new OPA version. All tests compile policies with the
 capabilities of that version, so with an older one new built-ins and keywords fail to compile (`undefined function ...`,
-`unexpected keyword`). Don't exclude such cases in `ignore.yaml`. Leave `Utils.DefaultCapabilities` alone: other tests
-use it with the `opa` binary on `PATH`, which may be older.
+`unexpected keyword`). Don't exclude such cases in `ignore.yaml`.
 
 Then run the tests:
 
@@ -79,8 +78,9 @@ dotnet build -c Release            # full solution, no warnings - what CI runs
 dotnet test                        # includes the Interop compiler tests against the rebuilt native lib
 ```
 
-Compilation tests run against both compiler backends; the CLI backend uses the `opa` binary on `PATH`, which may be
-a different OPA version than the one just pinned — mention it if those tests fail only for the CLI backend.
+Compilation tests run against both compiler backends. The CLI backend uses the `opa` binary on `PATH` (or
+`OPA_TEST_COMPILER_CLI_PATH`), which must be at least the version just pinned, otherwise its tests fail because the
+capabilities version is unknown. If it's older, ask the user to update it.
 
 ## 6. Changelog and commit
 

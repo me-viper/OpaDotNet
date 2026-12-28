@@ -5,6 +5,7 @@ using System.Text.RegularExpressions;
 using System.Web;
 
 using OpaDotNet.Compilation.Abstractions;
+using OpaDotNet.InternalTesting;
 using OpaDotNet.Wasm.Internal;
 using OpaDotNet.Wasm.Tests.Common;
 
@@ -12,14 +13,11 @@ namespace OpaDotNet.Wasm.Tests.SdkV1;
 
 public partial class SdkV1Tests : SdkTestBase
 {
-    // Has to include all built-ins used by the test cases, so keep it in sync with the OPA version they are copied from.
-    private const string OpaCapabilities = "v1.23.3";
-
     public SdkV1Tests(ITestOutputHelper output) : base(output)
     {
         Options = new()
         {
-            CapabilitiesVersion = OpaCapabilities,
+            CapabilitiesVersion = Utils.DefaultCapabilities,
             RegoVersion = RegoVersion.V1,
             CapabilitiesBytes = TestImportsAbi.Caps(),
         };

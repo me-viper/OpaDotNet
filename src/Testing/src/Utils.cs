@@ -2,7 +2,10 @@ namespace OpaDotNet.InternalTesting;
 
 public static class Utils
 {
-    public const string DefaultCapabilities = "v1.19.0";
+    /// <summary>
+    /// Must match the OPA version in <c>src/Compilation/Interop/opa-native/go.mod</c>.
+    /// </summary>
+    public const string DefaultCapabilities = "v1.23.3";
 
     public const string CompilerTrait = "Compiler";
 
