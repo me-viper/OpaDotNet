@@ -1,6 +1,6 @@
 # Changelog
 
-## OpaDotNet 2026.2.3
+## OpaDotNet 2027.1.1
 
 ### OpaDotNet.Wasm v4.0.1
 
