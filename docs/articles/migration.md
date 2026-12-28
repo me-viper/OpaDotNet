@@ -1,5 +1,27 @@
 # Migration guide
 
+## Compilation packages from v2.x to 3.x
+
+Obsolete `IRegoCompiler` extension methods have been removed from `OpaDotNet.Compilation.Abstractions`. Use methods
+which accept `CompilationParameters` instead:
+
+| Removed         | Replacement          |
+|-----------------|----------------------|
+| `CompileBundle` | `CompileBundleAsync` |
+| `CompileFile`   | `CompileFileAsync`   |
+| `CompileSource` | `CompileSourceAsync` |
+| `CompileStream` | `CompileBundleAsync` |
+
+```diff
+-var policyStream = await compiler.CompileFile("example.rego", new[] { "example/hello" });
++var policyStream = await compiler.CompileFileAsync(
++    "example.rego",
++    new CompilationParameters { Entrypoints = ["example/hello"] }
++    );
+```
+
+`CompilationParameters.CapabilitiesStream` has been removed as well. Use `CapabilitiesBytes` instead.
+
 ## From v2.x to 3.x
 
 ### Evaluator factories
@@ -86,10 +108,14 @@ dotnet add package OpaDotNet.Compilation.Cli
 
 ```diff
 -using OpaDotNet.Wasm.Compilation
++using OpaDotNet.Compilation.Abstractions;
 +using OpaDotNet.Compilation.Cli;
 
 var compiler = new RegoCliCompiler();
-var policyStream = await compiler.CompileFile("example.rego", new[] { "example/hello" });
+var policyStream = await compiler.CompileFileAsync(
+    "example.rego",
+    new CompilationParameters { Entrypoints = ["example/hello"] }
+    );
 
 // Use compiled policy.
 using var engine = OpaEvaluatorFactory.CreateFromBundle(policyStream);

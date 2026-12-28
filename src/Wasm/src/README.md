@@ -35,7 +35,7 @@ using using OpaDotNet.Wasm;
 
 const string data = "{ \"world\": \"world\" }";
 
-using var engine = OpaEvaluatorFactory.CreateFromWasm(
+using var engine = OpaWasmEvaluatorFactory.Create(
     File.OpenRead("policy.wasm")
     );
 
@@ -117,13 +117,17 @@ dotnet add package OpaDotNet.Compilation.Cli
 
 ```csharp
 using OpaDotNet.Wasm;
+using OpaDotNet.Compilation.Abstractions;
 using OpaDotNet.Compilation.Cli;
 
 var compiler = new RegoCliCompiler();
-var policyStream = await compiler.CompileFile("example.rego", new[] { "example/hello" });
+var policyStream = await compiler.CompileFileAsync(
+    "example.rego",
+    new CompilationParameters { Entrypoints = ["example/hello"] }
+    );
 
 // Use compiled policy.
-using var engine = OpaEvaluatorFactory.CreateFromBundle(policyStream);
+using var engine = OpaBundleEvaluatorFactory.Create(policyStream);
 ```
 
 #### OpaDotNet.Compilation.Interop
@@ -134,11 +138,15 @@ dotnet add package OpaDotNet.Compilation.Interop
 
 ```csharp
 using OpaDotNet.Wasm;
+using OpaDotNet.Compilation.Abstractions;
 using OpaDotNet.Compilation.Interop;
 
 var compiler = new RegoInteropCompiler();
-var policyStream = await compiler.CompileFile("example.rego", new[] { "example/hello" });
+var policyStream = await compiler.CompileFileAsync(
+    "example.rego",
+    new CompilationParameters { Entrypoints = ["example/hello"] }
+    );
 
 // Use compiled policy.
-using var engine = OpaEvaluatorFactory.CreateFromBundle(policyStream);
+using var engine = OpaBundleEvaluatorFactory.Create(policyStream);
 ```

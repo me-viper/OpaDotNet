@@ -25,24 +25,6 @@ public record CompilationParameters
     /// <summary>
     /// Capabilities json that defines the built-in functions and other language features that policies may depend on.
     /// </summary>
-    [Obsolete("Use CompilationParameters.CapabilitiesBytes instead")]
-    public Stream? CapabilitiesStream
-    {
-        get => CapabilitiesBytes.IsEmpty ? null : new MemoryStream(CapabilitiesBytes.ToArray());
-        init
-        {
-            if (value == null)
-                return;
-
-            Memory<byte> buf = new byte[value.Length];
-            _ = value.Read(buf.Span);
-            CapabilitiesBytes = buf;
-        }
-    }
-
-    /// <summary>
-    /// Capabilities json that defines the built-in functions and other language features that policies may depend on.
-    /// </summary>
     public ReadOnlyMemory<byte> CapabilitiesBytes { get; set; } = Memory<byte>.Empty;
 
     /// <summary>

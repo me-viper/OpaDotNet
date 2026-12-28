@@ -40,7 +40,10 @@ using OpaDotNet.Compilation.Abstractions;
 using OpaDotNet.Compilation.Cli;
 
 IRegoCompiler compiler = new RegoCliCompiler();
-using var bundleStream = await compiler.CompileFile("example.rego", new[] { "example/hello" });
+using var bundleStream = await compiler.CompileFileAsync(
+    "example.rego",
+    new CompilationParameters { Entrypoints = ["example/hello"] }
+    );
 
 // Use compiled policy bundle.
 ...
@@ -61,7 +64,10 @@ using OpaDotNet.Compilation.Abstractions;
 using OpaDotNet.Compilation.Interop;
 
 IRegoCompiler compiler = new RegoInteropCompiler();
-using var bundleStream = await compiler.CompileFile("example.rego", new[] { "example/hello" });
+using var bundleStream = await compiler.CompileFileAsync(
+    "example.rego",
+    new CompilationParameters { Entrypoints = ["example/hello"] }
+    );
 
 // Use compiled policy bundle.
 ...

@@ -81,6 +81,9 @@
 ### OpaDotNet.Compilation.Abstractions v3.0.0
 
 * **Breaking:** Remove net8.0 and net9.0 support
+* **Breaking:** Remove obsolete `CompileBundle`, `CompileFile`, `CompileSource` and `CompileStream` extension methods. Use
+  `CompileBundleAsync`, `CompileFileAsync` and `CompileSourceAsync` instead
+* **Breaking:** Remove obsolete `CompilationParameters.CapabilitiesStream`. Use `CapabilitiesBytes` instead
 
 ### OpaDotNet.Compilation.Cli v3.0.0
 
