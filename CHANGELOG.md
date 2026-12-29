@@ -41,6 +41,9 @@
 * Fix evaluation failing if a built-in accepts or returns a string ending with a backslash
 * Fix evaluation failing or returning malformed values if data passed to or returned from a built-in has a `__rego_set`
   key but is not a set, is nested 64 levels deep or is serialized with `WriteIndented`
+* **Breaking:** Fix objects with non-string keys (e.g. `{1: "a"}`) being passed as sets to `sprintf`, `object.subset`,
+  `json.patch` and custom built-ins which use `BuiltinArg.Raw`. Such keys are converted to strings, a call fails if an
+  object has several keys with the same string value (e.g. `{1: "a", "1": "b"}`)
 * **Breaking:** Fix `sprintf` to format strings, `null`, arrays, objects and sets like OPA: strings are neither escaped nor
   stripped of quotes, objects and sets are sorted and can be nested
 * **Breaking:** Fix `sprintf` to support integers of any size and to format negative numbers with `%b`, `%o` and `%x` and

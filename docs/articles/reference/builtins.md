@@ -56,6 +56,21 @@ you can choose the format with
 - `RegoValueFormat.Value` - sets are marked as `[{"__rego_set": ["a", "b"]}]`, so you can tell them apart from arrays.
   `BuiltinArg.Raw` holds this form.
 
+JSON object keys are always strings, so in both formats other Rego keys are converted to strings: `{1: "a"}` becomes
+`{"1": "a"}` and `{["a", 1]: "b"}` becomes `{"[\"a\",1]": "b"}`. This has some limitations in `RegoValueFormat.Value`,
+which is also used by `sprintf`, `object.subset` and `json.patch`:
+
+- `1` and `"1"` can't be told apart: `object.subset({1: "a"}, {"1": "a"})` is `true`, but it's `false` in OPA.
+- `sprintf("%v", [{1: "a"}])` returns `{"1": "a"}`, but it's `{1: "a"}` in OPA.
+- If several keys of an object become the same string, e.g. `{1: "a", "1": "b"}`, the built-in call fails.
+
+Two more things to keep in mind, for policy results as well:
+
+- `RegoValueFormat.Json` and policy results don't fail if several keys become the same string: JSON has a duplicate key,
+  e.g. `{"1": "a", "1": "b"}`. OPA keeps only one of them.
+- Elements of a set used as a key are not sorted, so `{{"a", "b"}: 1}` can become `{"[\"b\",\"a\"]": 1}`. OPA sorts them.
+  Don't rely on the exact text of such keys.
+
 [!code-csharp[](~/snippets/ValueFormat.cs#ValueFormatUsings)]
 
 [!code-csharp[](~/snippets/ValueFormat.cs#ValueFormatBuiltin)]

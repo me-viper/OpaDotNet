@@ -145,6 +145,14 @@ internal static class RegoValueHelper
 
     public static string JsonToRegoValue(string s) => ConvertOpaJson(s, "set()", "{", "}");
 
+    /// <summary>
+    /// Converts object key which is not a string the way OPA does for JSON: key is JSON text and sets are arrays.
+    /// Result is escaped, so it can be used as a content of JSON string.
+    /// </summary>
+    internal static string JsonKeyFromRegoValue(ReadOnlySpan<char> s) => ConvertOpaJson(s, "[]", "[", "]")
+        .Replace(@"\", @"\\", StringComparison.Ordinal)
+        .Replace("\"", "\\\"", StringComparison.Ordinal);
+
     private static string ConvertOpaJson(
         ReadOnlySpan<char> s,
         ReadOnlySpan<char> emptySet,

@@ -132,6 +132,43 @@ public class RegoSetTests
     public void ToRegoValueWhitespace(string input, string expected)
         => Assert.Equal(expected, RegoValueHelper.JsonToRegoValue(input));
 
+    // Same keys as in JSON returned by OPA.
+    [Theory]
+    [InlineData("""{1:"a"}""", """{"1":"a"}""")]
+    [InlineData("""{ 1 : "a", "b" : {2} }""", """{"1":"a","b":[{"__rego_set":[2]}]}""")]
+    [InlineData("""{"b":2,1:"a"}""", """{"b":2,"1":"a"}""")]
+    [InlineData("""{-.5:1}""", """{"-0.5":1}""")]
+    [InlineData("""{null:1,true:2,false:3}""", """{"null":1,"true":2,"false":3}""")]
+    [InlineData("""{set():1}""", """{"[]":1}""")]
+    [InlineData("""{{}:1}""", """{"{}":1}""")]
+    [InlineData("""{{"a", 1}:1}""", """{"[\"a\",1]":1}""")]
+    [InlineData("""{"x":1,["a", {2}]:{"y":3}}""", """{"x":1,"[\"a\",[2]]":{"y":3}}""")]
+    [InlineData("""{{"a": 1}:1}""", """{"{\"a\":1}":1}""")]
+    [InlineData("""{["a\"\\\n"]:1}""", """{"[\"a\\\"\\\\\\n\"]":1}""")]
+    [InlineData("""{{1:2}:3}""", """{"{\"1\":2}":3}""")]
+    [InlineData("""{{1:"a"},{2:"b"}}""", """[{"__rego_set":[{"1":"a"},{"2":"b"}]}]""")]
+    [InlineData("""{{1,2},{3}}""", """[{"__rego_set":[[{"__rego_set":[1,2]}],[{"__rego_set":[3]}]]}]""")]
+    public void NonStringKeys(string input, string expected)
+    {
+        var result = RegoValueHelper.JsonFromRegoValue(input);
+        Assert.Equal(expected, result);
+        Assert.NotNull(JsonNode.Parse(result));
+    }
+
+    [Theory]
+    [InlineData("""{1:"a","1":"b"}""")]
+    [InlineData("""{"1":"b","c":{"d":[1]},1:"a"}""")]
+    [InlineData("""{null:1,"null":2}""")]
+    [InlineData("""{["a"]:1,{"a"}:2}""")]
+    [InlineData("""{["a"]:1,"[\"a\"]":2}""")]
+    [InlineData("""[{"x":{1:"a","1":"b"}}]""")]
+    [InlineData("""{{1:"a","1":"b"}:1}""")]
+    public void NonStringKeysClash(string input)
+    {
+        var ex = Assert.Throws<InvalidOperationException>(() => RegoValueHelper.JsonFromRegoValue(input));
+        Assert.Contains("several keys", ex.Message, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void MaxDepth()
     {

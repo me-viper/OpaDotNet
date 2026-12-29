@@ -37,6 +37,12 @@ public class SdkBuiltinsTests(ITestOutputHelper output) : SdkTestBase(output)
         "{\"a\": 1, \"b\": \"b\", \"c\": true}"
         """
         )]
+    [InlineData(
+        """sprintf("%v", [{1: 7}])""",
+        """
+        "{\"1\": 7}"
+        """
+        )]
     [InlineData("""sprintf("%d", [10])""", "\"10\"")]
     [InlineData("""sprintf("%b", [3])""", "\"11\"")]
     [InlineData("""sprintf("%10b", [3])""", "\"        11\"")]
@@ -690,6 +696,9 @@ public class SdkBuiltinsTests(ITestOutputHelper output) : SdkTestBase(output)
     [InlineData("""object.subset([1, 2, 1, 2, 3], [2, 3])""", "true")]
     [InlineData("""object.subset([1, 2, 1, 2, 3], [2, 3, 1])""", "false")]
     [InlineData("""object.subset({10, 15, 20, 25}, [15, 10])""", "false", true)]
+    [InlineData("""object.subset({1: "a", 2: "b"}, {2: "b"})""", "true")]
+    [InlineData("""object.subset({1: "a", 2: "b"}, {2: "a"})""", "false")]
+    [InlineData("""object.subset({1: "a", "1": "b"}, {1: "a"})""", "true", true)]
     public async Task ObjectSubset(string func, string expected, bool fails = false)
     {
         var result = await RunTestCase(func, expected, fails);

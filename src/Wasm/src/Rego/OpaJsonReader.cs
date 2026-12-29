@@ -13,6 +13,11 @@ internal ref struct OpaJsonReader
 
     private InObjectStack _objStack;
 
+    private const int KeysChecked = -1;
+
+    // Positions of the first key of every open object.
+    private ObjectStartStack _objStart;
+
     // ReSharper disable once ConvertToPrimaryConstructor
     public OpaJsonReader(ReadOnlySpan<char> json)
     {
@@ -107,24 +112,11 @@ internal ref struct OpaJsonReader
 
         if (Token.TokenType == OpaJsonTokenType.ObjectStart)
         {
-            var next = _enumerator.PeekNext();
-
-            // Empty object: {}
-            if (next.TokenType == OpaJsonTokenType.ObjectEnd)
+            if (_enumerator.IsObject())
             {
                 EnterObject(ObjectType.Object);
-                return true;
+                _objStart[_depth] = _enumerator.Position;
             }
-
-            if (next.TokenType != OpaJsonTokenType.String)
-            {
-                EnterObject(ObjectType.Set);
-                Token = new(OpaJsonTokenType.SetStart, Token.Buf);
-                return true;
-            }
-
-            if (_enumerator.PeekNext(2).TokenType == OpaJsonTokenType.Colon)
-                EnterObject(ObjectType.Object);
             else
             {
                 EnterObject(ObjectType.Set);
@@ -233,47 +225,31 @@ internal ref struct OpaJsonReader
         if (!_enumerator.MoveNext())
             return false;
 
-        if (_enumerator.Current.TokenType == OpaJsonTokenType.ObjectEnd)
+        switch (_enumerator.Current.TokenType)
         {
-            Token = _enumerator.Current;
-            return true;
-        }
-
-        var readingProperty = false;
-
-        if (_enumerator.Current.TokenType == OpaJsonTokenType.String)
-        {
-            var nextToken = _enumerator.PeekNext();
-
-            if (nextToken.TokenType == OpaJsonTokenType.Colon)
-                readingProperty = true;
-        }
-
-        while (true)
-        {
-            if (_enumerator.Current.TokenType == OpaJsonTokenType.Colon)
-            {
-                MoveNextOrFail();
-                readingProperty = false;
-                continue;
-            }
-
-            if (_enumerator.Current.TokenType == OpaJsonTokenType.Coma)
-            {
-                MoveNextOrFail();
-                readingProperty = true;
-                continue;
-            }
-
-            if (readingProperty)
-            {
-                Token = new(OpaJsonTokenType.PropertyName, _enumerator.Current.Buf);
+            case OpaJsonTokenType.ObjectEnd:
+                Token = _enumerator.Current;
                 return true;
-            }
 
-            Token = _enumerator.Current;
-            return true;
+            case OpaJsonTokenType.Colon:
+                MoveNextOrFail();
+                Token = _enumerator.Current;
+                return true;
+
+            case OpaJsonTokenType.Coma:
+                MoveNextOrFail();
+                break;
         }
+
+        if (_enumerator.Current.TokenType != OpaJsonTokenType.String && _objStart[_depth] != KeysChecked)
+        {
+            // Keys of different types can become the same string, e.g. {1: "a", "1": "b"}.
+            _enumerator.EnsureUniqueKeys(_objStart[_depth]);
+            _objStart[_depth] = KeysChecked;
+        }
+
+        Token = new(OpaJsonTokenType.PropertyName, _enumerator.ReadKey());
+        return true;
     }
 
     private enum ObjectType : short
@@ -291,37 +267,34 @@ internal ref struct OpaJsonReader
         private ObjectType _el0;
     }
 
+    [InlineArray(MaxDepth + 1)]
+    private struct ObjectStartStack
+    {
+        private int _el0;
+    }
+
     [DebuggerDisplay("{DebuggerDisplay,nq}")]
     private ref struct OpaTokenEnumerator
     {
-        private readonly int _length;
+        private readonly ReadOnlySpan<char> _source;
 
         // Everything after the current token.
         private ReadOnlySpan<char> _json;
 
         private OpaJsonToken _token;
 
-        public OpaJsonToken Current => _token;
+        public readonly OpaJsonToken Current => _token;
 
-        private string DebuggerDisplay => $"{_token.DebuggerDisplay}, Pos = {_length - _json.Length}";
+        public readonly int Position => _source.Length - _json.Length;
+
+        private string DebuggerDisplay => $"{_token.DebuggerDisplay}, Pos = {Position}";
 
         // ReSharper disable once ConvertToPrimaryConstructor
         public OpaTokenEnumerator(ReadOnlySpan<char> json)
         {
             _json = json;
-            _length = json.Length;
+            _source = json;
             _token = new(OpaJsonTokenType.Eof);
-        }
-
-        public readonly OpaJsonToken PeekNext(int n = 1)
-        {
-            var json = _json;
-            var token = _token;
-
-            for (var i = 0; i < n; i++)
-                token = ReadToken(ref json);
-
-            return token;
         }
 
         public bool MoveNext()
@@ -333,6 +306,93 @@ internal ref struct OpaJsonReader
 
             _token = token;
             return true;
+        }
+
+        /// <summary>
+        /// Checks if the current '{' starts an object and not a set. Object keys can be of any type, e.g. {["a"]: 1}.
+        /// </summary>
+        public readonly bool IsObject()
+        {
+            var json = _json;
+            var first = ReadToken(ref json);
+
+            if (first.TokenType == OpaJsonTokenType.ObjectEnd)
+                return true;
+
+            SkipValue(ref json, first.TokenType);
+
+            return ReadToken(ref json).TokenType == OpaJsonTokenType.Colon;
+        }
+
+        /// <summary>
+        /// Reads the object key which starts with the current token.
+        /// </summary>
+        public ReadOnlySpan<char> ReadKey() => ReadKey(ref _json, _token);
+
+        public readonly void EnsureUniqueKeys(int start)
+        {
+            var json = _source[start..];
+            var keys = new HashSet<string>(StringComparer.Ordinal);
+
+            while (true)
+            {
+                var key = ReadKey(ref json, ReadToken(ref json)).ToString();
+
+                if (!keys.Add(key))
+                    throw new InvalidOperationException($"Object has several keys which are the same as a string: \"{key}\"");
+
+                if (ReadToken(ref json).TokenType != OpaJsonTokenType.Colon)
+                    throw new InvalidOperationException($"Expected ':' after the key \"{key}\"");
+
+                SkipValue(ref json, ReadToken(ref json).TokenType);
+
+                if (ReadToken(ref json).TokenType != OpaJsonTokenType.Coma)
+                    return;
+            }
+        }
+
+        private readonly ReadOnlySpan<char> ReadKey(scoped ref ReadOnlySpan<char> json, OpaJsonToken token)
+        {
+            switch (token.TokenType)
+            {
+                case OpaJsonTokenType.String:
+                    return token.Buf;
+                case OpaJsonTokenType.Null:
+                    return "null";
+                case OpaJsonTokenType.Value:
+                    return RegoValueHelper.JsonKeyFromRegoValue(token.Buf);
+                case OpaJsonTokenType.EmptySet:
+                    return "[]";
+                case OpaJsonTokenType.ArrayStart or OpaJsonTokenType.ObjectStart:
+                    // The bracket is a single character, already removed from the json.
+                    var start = _source.Length - json.Length - 1;
+                    SkipValue(ref json, token.TokenType);
+                    return RegoValueHelper.JsonKeyFromRegoValue(_source[start..(_source.Length - json.Length)]);
+                default:
+                    throw new InvalidOperationException(
+                        $"Unexpected {token.TokenType} at pos {_source.Length - json.Length}"
+                        );
+            }
+        }
+
+        // Skips the rest of the value which starts with the specified token.
+        private readonly void SkipValue(scoped ref ReadOnlySpan<char> json, OpaJsonTokenType first)
+        {
+            var depth = 0;
+
+            for (var type = first; type != OpaJsonTokenType.Eof; type = ReadToken(ref json).TokenType)
+            {
+                if (type is OpaJsonTokenType.ArrayStart or OpaJsonTokenType.ObjectStart)
+                {
+                    if (++depth > MaxDepth)
+                        throw new InvalidOperationException($"Maximum depth {MaxDepth} reached");
+                }
+                else if (type is OpaJsonTokenType.ArrayEnd or OpaJsonTokenType.ObjectEnd)
+                    depth--;
+
+                if (depth <= 0)
+                    return;
+            }
         }
 
         /// <summary>
@@ -419,7 +479,7 @@ internal ref struct OpaJsonReader
                 case var ch when char.IsDigit(ch):
                     return ReadNumber(ref json);
                 default:
-                    throw new InvalidOperationException($"Unexpected symbol {json[0]} at pos {_length - json.Length}");
+                    throw new InvalidOperationException($"Unexpected symbol {json[0]} at pos {_source.Length - json.Length}");
             }
         }
 
@@ -462,7 +522,7 @@ internal ref struct OpaJsonReader
                 pos++;
             }
 
-            throw new InvalidOperationException($"Invalid string at pos {_length - json.Length + pos}");
+            throw new InvalidOperationException($"Invalid string at pos {_source.Length - json.Length + pos}");
         }
 
         private static readonly char[] ValidDigitChars = ['e', 'E', '.', '-', '+'];
