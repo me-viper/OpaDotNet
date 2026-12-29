@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json;
 
 using Microsoft.Extensions.Logging;
@@ -215,5 +216,114 @@ public class CliCheckTests(ITestOutputHelper output)
 
         Assert.True(result.Success);
         Assert.Equal(0, result.ExitCode);
+    }
+
+    private const string BadPolicy = """
+        package bad
+
+        x := undefined_function(1)
+        """;
+
+    private const string GoodPolicy = """
+        package good
+
+        x := 1
+        """;
+
+    [Theory]
+    [InlineData(BadPolicy, false)]
+    [InlineData(GoodPolicy, true)]
+    public async Task CheckStream(string policy, bool expected)
+    {
+        var compiler = new RegoCliCompiler(_loggerFactory.CreateLogger<RegoCliCompiler>());
+
+        using var bundle = new MemoryStream();
+
+        await using (var bw = new BundleWriter(bundle))
+            bw.WriteEntry(policy, "policy.rego");
+
+        using var source = new MemoryStream(Encoding.UTF8.GetBytes(policy));
+
+        CheckResult[] results =
+        [
+            await compiler.CheckBundleAsync(Rewind(bundle), new(), TestContext.Current.CancellationToken),
+            await compiler.CheckAsync(Rewind(bundle), new(), TestContext.Current.CancellationToken),
+            await compiler.CheckAsync(source, new(), TestContext.Current.CancellationToken),
+        ];
+
+        Assert.All(results, p => Assert.Equal(expected, p.Success));
+
+        if (!expected)
+            Assert.All(results, p => Assert.Contains("undefined_function", p.Output));
+
+        static Stream Rewind(Stream stream)
+        {
+            stream.Seek(0, SeekOrigin.Begin);
+            return stream;
+        }
+    }
+
+    [Fact]
+    public async Task PathWithSpaces()
+    {
+        var root = Directory.CreateTempSubdirectory("opa tests ");
+
+        try
+        {
+            var policyPath = Path.Combine(root.FullName, "policy.rego");
+            await File.WriteAllTextAsync(policyPath, GoodPolicy, TestContext.Current.CancellationToken);
+
+            var schemas = root.CreateSubdirectory("my schemas");
+            await File.WriteAllTextAsync(
+                Path.Combine(schemas.FullName, "input.json"),
+                """{"type": "object"}""",
+                TestContext.Current.CancellationToken
+                );
+
+            var compiler = new RegoCliCompiler(_loggerFactory.CreateLogger<RegoCliCompiler>());
+
+            var result = await compiler.CheckFileAsync(
+                policyPath,
+                new() { Schema = schemas.FullName },
+                TestContext.Current.CancellationToken
+                );
+
+            Assert.True(result.Success, result.Output);
+        }
+        finally
+        {
+            root.Delete(true);
+        }
+    }
+
+    [Fact]
+    public void RelativeSchemaPath()
+    {
+        var args = new OpaCliCheckArgs(new() { Schema = "schemas" }) { SourcePath = "policy.rego" };
+        var expected = new CliArguments().Option("--schema", Path.GetFullPath("schemas")).ToString();
+
+        Assert.Contains(expected, args.ToString());
+    }
+
+    [Fact]
+    public async Task NonAsciiOutput()
+    {
+        var root = Directory.CreateTempSubdirectory("політика");
+
+        try
+        {
+            var policyPath = Path.Combine(root.FullName, "policy.rego");
+            await File.WriteAllTextAsync(policyPath, BadPolicy, TestContext.Current.CancellationToken);
+
+            var compiler = new RegoCliCompiler(_loggerFactory.CreateLogger<RegoCliCompiler>());
+            var result = await compiler.CheckFileAsync(policyPath, new(), TestContext.Current.CancellationToken);
+
+            Assert.False(result.Success);
+            Assert.Contains("політика", result.Output);
+        }
+        finally
+        {
+            root.Delete(true);
+        }
     }
 }

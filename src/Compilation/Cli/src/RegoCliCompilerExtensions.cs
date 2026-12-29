@@ -56,7 +56,11 @@ public static class RegoCliCompilerExtensions
         CheckParameters parameters,
         CancellationToken cancellationToken)
     {
-        return compiler.CheckAsync(stream, parameters, cancellationToken);
+        return compiler.CheckAsync(
+            stream,
+            parameters.IsBundle ? parameters : parameters with { IsBundle = true },
+            cancellationToken
+            );
     }
 
     /// <summary>

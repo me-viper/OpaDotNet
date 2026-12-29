@@ -867,4 +867,72 @@ public abstract class CompilerTests<T>
 
         AssertBundle.IsValid(policy);
     }
+
+    [Fact]
+    public async Task V0CompatV1Compatibility()
+    {
+        var compiler = CreateCompiler(LoggerFactory);
+        var opts = new CompilationParameters { RegoVersion = RegoVersion.V0CompatV1 };
+
+        var v0 = """
+            package test.v0v1
+
+            # METADATA
+            # entrypoint: true
+            allow { true }
+            """;
+
+        await Assert.ThrowsAsync<RegoCompilationException>(
+            () => compiler.CompileSourceAsync(v0, opts, TestContext.Current.CancellationToken)
+            );
+
+        var both = """
+            package test.v0v1
+
+            import rego.v1
+
+            # METADATA
+            # entrypoint: true
+            allow if { true }
+            """;
+
+        await using var policy = await compiler.CompileSourceAsync(both, opts, TestContext.Current.CancellationToken);
+
+        AssertBundle.IsValid(policy);
+    }
+
+    [Fact]
+    public async Task CapabilitiesFileOverridesBytes()
+    {
+        var compiler = CreateCompiler(LoggerFactory);
+
+        await using var policy = await compiler.CompileBundleAsync(
+            Path.Combine("TestData", "capabilities"),
+            new()
+            {
+                Entrypoints = ["capabilities/f"],
+                CapabilitiesFilePath = Path.Combine("TestData", "capabilities", "capabilities.json"),
+                CapabilitiesBytes = "bad"u8.ToArray(),
+                CapabilitiesVersion = DefaultCaps,
+            },
+            TestContext.Current.CancellationToken
+            );
+
+        AssertBundle.IsValid(policy);
+    }
+
+    [Fact]
+    public async Task CompileSourceStream()
+    {
+        var compiler = CreateCompiler(LoggerFactory);
+        using var source = new MemoryStream(Encoding.UTF8.GetBytes(TestHelpers.SimplePolicySource));
+
+        await using var policy = await compiler.Compile(
+            source,
+            new() { Entrypoints = TestHelpers.SimplePolicyEntrypoints },
+            TestContext.Current.CancellationToken
+            );
+
+        AssertBundle.IsValid(policy);
+    }
 }

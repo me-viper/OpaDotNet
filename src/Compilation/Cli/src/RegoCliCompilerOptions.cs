@@ -19,5 +19,19 @@ public class RegoCliCompilerOptions
     /// <summary>
     /// If <c>true</c> compiler will preserve intermediate compilation artifacts; otherwise they will be deleted.
     /// </summary>
+    /// <remarks>
+    /// Artifacts are stored in <see cref="Abstractions.CompilationParameters.OutputPath"/> or,
+    /// if it's not specified, in a new subdirectory of the system temporary directory.
+    /// </remarks>
     public bool PreserveBuildArtifacts { get; set; }
+
+    internal static readonly TimeSpan DefaultTimeout = TimeSpan.FromSeconds(60);
+
+    /// <summary>
+    /// Maximum time single opa cli command is allowed to run. Default is 60 seconds.
+    /// </summary>
+    /// <remarks>
+    /// Set to <see cref="System.Threading.Timeout.InfiniteTimeSpan"/> to disable timeout.
+    /// </remarks>
+    public TimeSpan Timeout { get; set; } = DefaultTimeout;
 }

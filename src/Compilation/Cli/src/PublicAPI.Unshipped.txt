@@ -1,2 +1,4 @@
 #nullable enable
 
+OpaDotNet.Compilation.Cli.RegoCliCompilerOptions.Timeout.get -> System.TimeSpan
+OpaDotNet.Compilation.Cli.RegoCliCompilerOptions.Timeout.set -> void

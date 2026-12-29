@@ -1,4 +1,4 @@
-using System.Text;
+using System.Globalization;
 
 using OpaDotNet.Compilation.Abstractions;
 
@@ -41,55 +41,48 @@ internal class OpaCliBuildArgs
 
     public override string ToString()
     {
-        var result = new StringBuilder($"-t {Type}");
+        var result = new CliArguments().Option("-t", Type);
 
         if (IsBundle)
-            result.Append(" -b");
+            result.Raw("-b");
 
-        if (Entrypoints?.Count > 0)
-            result.Append(" " + string.Join(" ", Entrypoints.Select(p => $"-e {p}")));
+        foreach (var entrypoint in Entrypoints ?? new HashSet<string>())
+            result.Option("-e", entrypoint);
 
         if (!string.IsNullOrWhiteSpace(CapabilitiesFile))
-            result.Append($" --capabilities \"{CapabilitiesFile}\"");
-        else
-        {
-            if (!string.IsNullOrWhiteSpace(CapabilitiesVersion))
-                result.Append($" --capabilities {CapabilitiesVersion}");
-        }
+            result.Option("--capabilities", CapabilitiesFile);
+        else if (!string.IsNullOrWhiteSpace(CapabilitiesVersion))
+            result.Option("--capabilities", CapabilitiesVersion);
 
-        result.Append($" --optimize {OptimizationLevel}");
+        result.Option("--optimize", OptimizationLevel.ToString(CultureInfo.InvariantCulture));
 
         if (PruneUnused)
-            result.Append(" --prune-unused");
+            result.Raw("--prune-unused");
 
         if (Debug)
-            result.Append(" --debug");
+            result.Raw("--debug");
 
         if (!DisablePrintStatements)
-            result.Append(" --wasm-include-print");
+            result.Raw("--wasm-include-print");
 
+        // opa build has no counterpart of 'opa check --v0-v1', compiler checks V0CompatV1 policies separately.
         if (RegoVersion != RegoVersion.V1)
-            result.Append(" --v0-compatible");
+            result.Raw("--v0-compatible");
 
         if (!string.IsNullOrWhiteSpace(Revision))
-            result.Append($" --revision \"{Revision}\"");
+            result.Option("--revision", Revision);
 
         if (FollowSymlinks)
-            result.Append(" --follow-symlinks");
+            result.Raw("--follow-symlinks");
 
-        if (Ignore is { Count: > 0 })
-        {
-            foreach (var s in Ignore)
-                result.Append($" --ignore \"{s}\"");
-        }
+        foreach (var s in Ignore ?? new HashSet<string>())
+            result.Option("--ignore", s);
 
-        result.Append($" -o \"{OutputFile}\"");
+        result.Option("-o", OutputFile);
 
         if (!string.IsNullOrWhiteSpace(ExtraArguments))
-            result.Append(" " + ExtraArguments);
+            result.Raw(ExtraArguments);
 
-        result.Append($" \"{SourcePath}\"");
-
-        return result.ToString();
+        return result.Value(SourcePath).ToString();
     }
 }

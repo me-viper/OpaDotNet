@@ -23,7 +23,7 @@ public class OpaCliWrapperTests
     public async Task ToolMissing()
     {
         _ = await Assert.ThrowsAsync<RegoCompilationException>(
-            () => OpaCliWrapper.Create("./non-opa", logger: _loggerFactory.CreateLogger<OpaCliWrapper>(), TestContext.Current.CancellationToken));
+            () => OpaCliWrapper.Create("./non-opa", logger: _loggerFactory.CreateLogger<OpaCliWrapper>(), cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]

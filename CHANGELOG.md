@@ -108,6 +108,22 @@
 
 * **Breaking:** Remove net8.0 and net9.0 support
 * **Breaking:** `CheckParameters.RegoVersion` is `V1` by default
+* **Breaking:** Fix `CheckBundleAsync` and `CheckAsync` always succeeding for streams if `IsBundle` is not set
+* **Breaking:** Store build artifacts in the system temporary directory instead of the policy or application directory if
+  `OutputPath` is not specified
+* **Breaking:** Throw `OperationCanceledException` instead of `RegoCompilationException` if `CancellationToken` is
+  cancelled
+* **Breaking:** Reject policies which are not compatible with both Rego v0 and v1 if `RegoVersion` is `V0CompatV1`
+* **Breaking:** Use `CapabilitiesFilePath` if both `CapabilitiesFilePath` and `CapabilitiesBytes` are specified
+* **Breaking:** Resolve relative `CheckParameters.Schema` against the current directory instead of the application
+  directory
+* Support compilation and checking of policy source code from streams
+* Implement `RegoCliCompilerOptions.Timeout`
+* Fix capabilities being added to policy data when a directory is compiled with `IsBundle` set to `false`
+* Fix temporary capabilities files not being deleted on Linux and after errors
+* Fix deleting the file specified in `CapabilitiesFilePath` if it has the `Temporary` attribute
+* Fix paths with spaces in `CheckAsync` and paths with a trailing directory separator on Windows
+* Fix non-ASCII characters in error messages on Windows
 
 ### OpaDotNet.Compilation.Interop v3.0.0
 

@@ -30,12 +30,18 @@ public class RegoCliCompiler : IRegoCompiler
         ? "opa"
         : _options.OpaToolPath;
 
+    private Task<OpaCliWrapper> CreateCliAsync(CancellationToken cancellationToken)
+        => OpaCliWrapper.Create(CliPath, _logger, _options.Timeout, cancellationToken);
+
+    private CompilationArtifacts CreateArtifacts(string? outputPath = null)
+        => new(outputPath, _options.PreserveBuildArtifacts, _logger);
+
     private static string NormalizePath(string path) => path.Replace("\\", "/");
 
     /// <inheritdoc />
     public async Task<RegoCompilerVersion> Version(CancellationToken cancellationToken = default)
     {
-        var cli = await OpaCliWrapper.Create(CliPath, _logger, cancellationToken).ConfigureAwait(false);
+        var cli = await CreateCliAsync(cancellationToken).ConfigureAwait(false);
         return cli.VersionInfo;
     }
 
@@ -50,65 +56,13 @@ public class RegoCliCompiler : IRegoCompiler
 
         path = NormalizePath(path);
 
-        using var scope = _logger.BeginScope("Bundle {Path}", path);
+        var sourcePath = Path.IsPathRooted(path)
+            ? Path.GetRelativePath(AppContext.BaseDirectory, path)
+            : Path.GetFullPath(path);
 
-        var cli = await OpaCliWrapper.Create(CliPath, _logger, cancellationToken).ConfigureAwait(false);
+        using var artifacts = CreateArtifacts(parameters.OutputPath);
 
-        var fullPath = Path.GetFullPath(path);
-
-        // bundlePath can be directory or bundle archive.
-        var bundleDirectory =
-            File.GetAttributes(fullPath).HasFlag(FileAttributes.Directory)
-                ? new DirectoryInfo(fullPath)
-                : new FileInfo(fullPath).Directory!;
-
-        var outDir = new DirectoryInfo(parameters.OutputPath ?? bundleDirectory.FullName);
-        var outputPath = outDir.FullName;
-        var outputFileName = Path.Combine(outputPath, $"{Guid.NewGuid()}.tar.gz");
-
-        var capsOpts = new CapabilitiesOptions
-        {
-            CapabilitiesFilePath = parameters.CapabilitiesFilePath,
-            CapabilitiesBytes = parameters.CapabilitiesBytes,
-            CapabilitiesVersion = parameters.CapabilitiesVersion,
-        };
-
-        var capsFile = await WriteCapabilities(cli, capsOpts, outputPath, cancellationToken).ConfigureAwait(false);
-
-        var sourcePath = fullPath;
-
-        if (Path.IsPathRooted(path))
-            sourcePath = Path.GetRelativePath(AppContext.BaseDirectory, path);
-
-        var args = new OpaCliBuildArgs
-        {
-            IsBundle = parameters.IsBundle,
-            SourcePath = sourcePath,
-            OutputFile = outputFileName,
-            Entrypoints = parameters.Entrypoints?.ToHashSet(),
-            ExtraArguments = _options.ExtraArguments,
-            CapabilitiesFile = capsFile?.FullName,
-            CapabilitiesVersion = parameters.CapabilitiesVersion,
-            PruneUnused = parameters.PruneUnused,
-            Debug = parameters.Debug,
-            Ignore = parameters.Ignore,
-            Revision = parameters.Revision,
-            RegoVersion = parameters.RegoVersion,
-            FollowSymlinks = parameters.FollowSymlinks,
-            DisablePrintStatements = parameters.DisablePrintStatements,
-        };
-
-        try
-        {
-            return await Build(cli, args, cancellationToken).ConfigureAwait(false);
-        }
-        finally
-        {
-            var doCleanup = capsFile != null && capsFile.Attributes.HasFlag(FileAttributes.Temporary);
-
-            if (doCleanup && !_options.PreserveBuildArtifacts)
-                capsFile?.Delete();
-        }
+        return await CompileAsync(sourcePath, parameters, artifacts, cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -120,37 +74,96 @@ public class RegoCliCompiler : IRegoCompiler
         ArgumentNullException.ThrowIfNull(stream);
         ArgumentNullException.ThrowIfNull(parameters);
 
-        var path = parameters.OutputPath ?? AppContext.BaseDirectory;
-        var fileName = Guid.NewGuid();
-        var sourceFile = new FileInfo(Path.Combine(path, $"{fileName}.tar.gz"));
+        using var artifacts = CreateArtifacts(parameters.OutputPath);
 
-        try
+        var sourcePath = await WriteSourceBundleAsync(stream, parameters.IsBundle, artifacts, cancellationToken)
+            .ConfigureAwait(false);
+
+        return await CompileAsync(
+            sourcePath,
+            parameters.IsBundle ? parameters : parameters with { IsBundle = true },
+            artifacts,
+            cancellationToken
+            ).ConfigureAwait(false);
+    }
+
+    private async Task<Stream> CompileAsync(
+        string sourcePath,
+        CompilationParameters parameters,
+        CompilationArtifacts artifacts,
+        CancellationToken cancellationToken)
+    {
+        using var scope = _logger.BeginScope("Bundle {Path}", sourcePath);
+
+        var cli = await CreateCliAsync(cancellationToken).ConfigureAwait(false);
+
+        var fullPath = Path.GetFullPath(sourcePath, AppContext.BaseDirectory);
+
+        if (!Path.Exists(fullPath))
+            throw new FileNotFoundException($"Could not find '{fullPath}'", fullPath);
+
+        var capsOpts = new CapabilitiesOptions
         {
-            var fs = new FileStream(sourceFile.FullName, FileMode.CreateNew);
-            await using var _ = fs.ConfigureAwait(false);
+            CapabilitiesFilePath = parameters.CapabilitiesFilePath,
+            CapabilitiesBytes = parameters.CapabilitiesBytes,
+            CapabilitiesVersion = parameters.CapabilitiesVersion,
+        };
 
-            await stream.CopyToAsync(fs, cancellationToken).ConfigureAwait(false);
-            await fs.FlushAsync(cancellationToken).ConfigureAwait(false);
+        var capsFile = await WriteCapabilitiesAsync(cli, capsOpts, artifacts, cancellationToken).ConfigureAwait(false);
 
-            return await Compile(
-                fs.Name,
-                parameters,
-                cancellationToken
-                ).ConfigureAwait(false);
-        }
-        finally
+        if (parameters.RegoVersion == RegoVersion.V0CompatV1)
+            await EnsureV0CompatV1Async(cli, sourcePath, capsFile, parameters, cancellationToken).ConfigureAwait(false);
+
+        var args = new OpaCliBuildArgs
         {
-            if (!_options.PreserveBuildArtifacts)
-            {
-                try
-                {
-                    sourceFile.Delete();
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogWarning(ex, "Failed to remove build artifacts");
-                }
-            }
+            IsBundle = parameters.IsBundle,
+            SourcePath = sourcePath,
+            OutputFile = artifacts.NewFile(".tar.gz"),
+            Entrypoints = parameters.Entrypoints?.ToHashSet(),
+            ExtraArguments = _options.ExtraArguments,
+            CapabilitiesFile = capsFile,
+            CapabilitiesVersion = parameters.CapabilitiesVersion,
+            PruneUnused = parameters.PruneUnused,
+            Debug = parameters.Debug,
+            Ignore = parameters.Ignore,
+            Revision = parameters.Revision,
+            RegoVersion = parameters.RegoVersion,
+            FollowSymlinks = parameters.FollowSymlinks,
+            DisablePrintStatements = parameters.DisablePrintStatements,
+        };
+
+        return await BuildAsync(cli, args, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static async Task EnsureV0CompatV1Async(
+        OpaCliWrapper cli,
+        string sourcePath,
+        string? capabilitiesFile,
+        CompilationParameters parameters,
+        CancellationToken cancellationToken)
+    {
+        var checkParameters = new CheckParameters
+        {
+            IsBundle = parameters.IsBundle,
+            CapabilitiesVersion = parameters.CapabilitiesVersion,
+            Ignore = parameters.Ignore,
+            RegoVersion = RegoVersion.V0CompatV1,
+        };
+
+        var args = new OpaCliCheckArgs(checkParameters)
+        {
+            SourcePath = sourcePath,
+            CapabilitiesFile = capabilitiesFile,
+        };
+
+        var result = await cli.Check(args, cancellationToken).ConfigureAwait(false);
+
+        if (!result.Success)
+        {
+            throw new RegoCompilationException(
+                sourcePath,
+                $"Policy is not compatible with both Rego v0 and v1.\nOutput: {result.Output}"
+                );
         }
     }
 
@@ -169,41 +182,14 @@ public class RegoCliCompiler : IRegoCompiler
         ArgumentException.ThrowIfNullOrEmpty(path);
         ArgumentNullException.ThrowIfNull(parameters);
 
-        path = NormalizePath(path);
+        using var artifacts = CreateArtifacts();
 
-        using var scope = _logger.BeginScope("Bundle {Path}", path);
-
-        var fullPath = Path.GetFullPath(path);
-
-        var cli = await OpaCliWrapper.Create(CliPath, _logger, cancellationToken).ConfigureAwait(false);
-
-        var capsOpts = new CapabilitiesOptions
-        {
-            CapabilitiesFilePath = parameters.CapabilitiesFilePath,
-            CapabilitiesBytes = parameters.CapabilitiesBytes,
-            CapabilitiesVersion = parameters.CapabilitiesVersion,
-        };
-
-        var capsPath = Path.GetTempPath();
-        var capsFile = await WriteCapabilities(cli, capsOpts, capsPath, cancellationToken).ConfigureAwait(false);
-
-        try
-        {
-            var args = new OpaCliCheckArgs(parameters)
-            {
-                SourcePath = fullPath,
-                CapabilitiesFile = capsFile?.FullName,
-            };
-
-            return await cli.Check(args, cancellationToken).ConfigureAwait(false);
-        }
-        finally
-        {
-            var doCleanup = capsFile != null && capsFile.Attributes.HasFlag(FileAttributes.Temporary);
-
-            if (doCleanup && !_options.PreserveBuildArtifacts)
-                capsFile?.Delete();
-        }
+        return await CheckAsync(
+            Path.GetFullPath(NormalizePath(path)),
+            parameters,
+            artifacts,
+            cancellationToken
+            ).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -221,145 +207,149 @@ public class RegoCliCompiler : IRegoCompiler
         ArgumentNullException.ThrowIfNull(stream);
         ArgumentNullException.ThrowIfNull(parameters);
 
-        var path = Path.GetTempPath();
-        var fileName = Guid.NewGuid();
-        var sourceFile = new FileInfo(Path.Combine(path, $"{fileName}.tar.gz"));
+        using var artifacts = CreateArtifacts();
 
-        try
-        {
-            var fs = new FileStream(sourceFile.FullName, FileMode.CreateNew);
-            await using var _ = fs.ConfigureAwait(false);
+        var sourcePath = await WriteSourceBundleAsync(stream, parameters.IsBundle, artifacts, cancellationToken)
+            .ConfigureAwait(false);
 
-            await stream.CopyToAsync(fs, cancellationToken).ConfigureAwait(false);
-            await fs.FlushAsync(cancellationToken).ConfigureAwait(false);
-
-            return await CheckAsync(
-                fs.Name,
-                parameters,
-                cancellationToken
-                ).ConfigureAwait(false);
-        }
-        finally
-        {
-            if (!_options.PreserveBuildArtifacts)
-            {
-                try
-                {
-                    sourceFile.Delete();
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogWarning(ex, "Failed to remove build artifacts");
-                }
-            }
-        }
+        return await CheckAsync(
+            sourcePath,
+            parameters.IsBundle ? parameters : parameters with { IsBundle = true },
+            artifacts,
+            cancellationToken
+            ).ConfigureAwait(false);
     }
 
-    private async Task<FileInfo?> WriteCapabilities(
-        OpaCliWrapper cli,
-        CapabilitiesOptions parameters,
-        string outputPath,
+    private async Task<CheckResult> CheckAsync(
+        string sourcePath,
+        CheckParameters parameters,
+        CompilationArtifacts artifacts,
         CancellationToken cancellationToken)
     {
-        FileInfo? result = null;
+        using var scope = _logger.BeginScope("Bundle {Path}", sourcePath);
 
-        if (string.IsNullOrWhiteSpace(parameters.CapabilitiesFilePath) && parameters.CapabilitiesBytes.IsEmpty)
-            return null;
+        var cli = await CreateCliAsync(cancellationToken).ConfigureAwait(false);
+
+        var capsOpts = new CapabilitiesOptions
+        {
+            CapabilitiesFilePath = parameters.CapabilitiesFilePath,
+            CapabilitiesBytes = parameters.CapabilitiesBytes,
+            CapabilitiesVersion = parameters.CapabilitiesVersion,
+        };
+
+        var args = new OpaCliCheckArgs(parameters)
+        {
+            SourcePath = sourcePath,
+            CapabilitiesFile = await WriteCapabilitiesAsync(cli, capsOpts, artifacts, cancellationToken).ConfigureAwait(false),
+        };
+
+        return await cli.Check(args, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Writes stream contents as a bundle archive. Policy source code is wrapped into a bundle.
+    /// </summary>
+    private static async Task<string> WriteSourceBundleAsync(
+        Stream stream,
+        bool isBundle,
+        CompilationArtifacts artifacts,
+        CancellationToken cancellationToken)
+    {
+        using var source = new MemoryStream();
+        await stream.CopyToAsync(source, cancellationToken).ConfigureAwait(false);
+        source.Seek(0, SeekOrigin.Begin);
+
+        var result = artifacts.NewFile(".tar.gz");
+        var fs = new FileStream(result, FileMode.CreateNew);
+        await using var _ = fs.ConfigureAwait(false);
+
+        if (isBundle || IsGZip(source))
+        {
+            await source.CopyToAsync(fs, cancellationToken).ConfigureAwait(false);
+            return result;
+        }
+
+        var bw = new BundleWriter(fs);
+
+        await using (bw.ConfigureAwait(false))
+            bw.WriteEntry(source, "policy.rego");
+
+        return result;
+    }
+
+    private static bool IsGZip(MemoryStream stream)
+        => stream.GetBuffer().AsSpan(0, (int)stream.Length).StartsWith((ReadOnlySpan<byte>)[0x1f, 0x8b]);
+
+    private static async Task<string?> WriteCapabilitiesAsync(
+        OpaCliWrapper cli,
+        CapabilitiesOptions parameters,
+        CompilationArtifacts artifacts,
+        CancellationToken cancellationToken)
+    {
+        var hasVersion = !string.IsNullOrWhiteSpace(parameters.CapabilitiesVersion);
+        var capabilities = parameters.CapabilitiesBytes;
 
         if (!string.IsNullOrWhiteSpace(parameters.CapabilitiesFilePath))
         {
-            result = new FileInfo(parameters.CapabilitiesFilePath);
+            var file = new FileInfo(parameters.CapabilitiesFilePath);
 
-            if (!result.Exists)
-                throw new RegoCompilationException($"Capabilities file {result.FullName} was not found");
+            if (!file.Exists)
+                throw new RegoCompilationException($"Capabilities file {file.FullName} was not found");
+
+            if (!hasVersion)
+                return file.FullName;
+
+            capabilities = await File.ReadAllBytesAsync(file.FullName, cancellationToken).ConfigureAwait(false);
         }
+        else if (capabilities.IsEmpty)
+            return null;
 
-        if (!parameters.CapabilitiesBytes.IsEmpty)
+        var result = artifacts.NewFile(".json");
+
+        if (!hasVersion)
         {
-            var capsFileName = Path.Combine(outputPath, $"{Guid.NewGuid()}.json");
-            result = new FileInfo(capsFileName);
-
-            var fs = result.OpenWrite();
-            await using var _ = fs.ConfigureAwait(false);
-
-            await fs.WriteAsync(parameters.CapabilitiesBytes, cancellationToken).ConfigureAwait(false);
-            await fs.FlushAsync(cancellationToken).ConfigureAwait(false);
-
-            result.Attributes |= FileAttributes.Temporary;
-        }
-
-        if (result == null || string.IsNullOrWhiteSpace(parameters.CapabilitiesVersion))
-            return result;
-
-        var tmpCaps = result;
-
-        try
-        {
-            var capsStream = result.OpenRead();
-            await using var __ = capsStream.ConfigureAwait(false);
-
-            result = await MergeCapabilities(
-                cli,
-                outputPath,
-                capsStream,
-                parameters.CapabilitiesVersion,
-                cancellationToken
-                ).ConfigureAwait(false);
-
-            result.Attributes |= FileAttributes.Temporary;
+            await File.WriteAllBytesAsync(result, capabilities, cancellationToken).ConfigureAwait(false);
             return result;
         }
-        finally
-        {
-            if (tmpCaps.Attributes.HasFlag(FileAttributes.Temporary))
-                tmpCaps.Delete();
-        }
+
+        await cli.Capabilities(result, parameters.CapabilitiesVersion!, cancellationToken).ConfigureAwait(false);
+        await MergeCapabilitiesAsync(result, capabilities, cancellationToken).ConfigureAwait(false);
+
+        return result;
     }
 
-    private static async Task<FileInfo> MergeCapabilities(
-        OpaCliWrapper cli,
-        string outputPath,
-        Stream capabilities,
-        string version,
+    private static async Task MergeCapabilitiesAsync(
+        string targetFile,
+        ReadOnlyMemory<byte> capabilities,
         CancellationToken cancellationToken)
     {
-        var capsFileName = Path.Combine(outputPath, $"{Guid.NewGuid()}.json");
-        var defaultCaps = new FileInfo(capsFileName);
-
-        await cli.Capabilities(defaultCaps.FullName, version, cancellationToken).ConfigureAwait(false);
-
-        if (!defaultCaps.Exists)
-            throw new RegoCompilationException(capsFileName, "Failed to locate capabilities file");
-
         try
         {
-            var defaultCapsFs = defaultCaps.Open(FileMode.Open, FileAccess.ReadWrite);
-            await using var _ = defaultCapsFs.ConfigureAwait(false);
+            using var defaultCaps = new MemoryStream(
+                await File.ReadAllBytesAsync(targetFile, cancellationToken).ConfigureAwait(false)
+                );
 
-            var capsFs = capabilities;
-            await using var __ = capsFs.ConfigureAwait(false);
+            using var caps = new MemoryStream(capabilities.ToArray());
 
-            var ms = BundleWriter.MergeCapabilities(defaultCapsFs, capsFs);
-            await using var ___ = ms.ConfigureAwait(false);
+            var merged = BundleWriter.MergeCapabilities(defaultCaps, caps);
+            await using var _ = merged.ConfigureAwait(false);
 
-            defaultCapsFs.SetLength(0);
-            await defaultCapsFs.FlushAsync(cancellationToken).ConfigureAwait(false);
+            var fs = new FileStream(targetFile, FileMode.Create);
+            await using var __ = fs.ConfigureAwait(false);
 
-            await ms.CopyToAsync(defaultCapsFs, cancellationToken).ConfigureAwait(false);
+            await merged.CopyToAsync(fs, cancellationToken).ConfigureAwait(false);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
             throw new RegoCompilationException(
-                outputPath,
+                targetFile,
                 "Failed to parse capabilities",
                 ex
                 );
         }
-
-        return defaultCaps;
     }
 
-    private async Task<Stream> Build(
+    private async Task<Stream> BuildAsync(
         OpaCliWrapper cli,
         OpaCliBuildArgs args,
         CancellationToken cancellationToken)
@@ -376,43 +366,11 @@ public class RegoCliCompiler : IRegoCompiler
 
         _logger.LogInformation("Compilation succeeded");
 
-        return _options.PreserveBuildArtifacts
-            ? new FileStream(args.OutputFile, FileMode.Open, FileAccess.Read)
-            : new DeleteOnCloseFileStream(args.OutputFile, FileMode.Open);
-    }
+        if (_options.PreserveBuildArtifacts)
+            return new FileStream(args.OutputFile, FileMode.Open, FileAccess.Read);
 
-    [ExcludeFromCodeCoverage]
-    private class DeleteOnCloseFileStream(string path, FileMode mode) : FileStream(path, mode, FileAccess.Read)
-    {
-        private readonly string _path = path;
-
-        protected override void Dispose(bool disposing)
-        {
-            base.Dispose(disposing);
-
-            if (disposing)
-            {
-                DeleteFile();
-            }
-        }
-
-        public override async ValueTask DisposeAsync()
-        {
-            await base.DisposeAsync().ConfigureAwait(false);
-            DeleteFile();
-        }
-
-        private void DeleteFile()
-        {
-            try
-            {
-                File.Delete(_path);
-            }
-
-            // ReSharper disable once EmptyGeneralCatchClause
-            catch (Exception)
-            {
-            }
-        }
+        // Result must not depend on artifacts, they are removed before it's returned.
+        var bytes = await File.ReadAllBytesAsync(args.OutputFile, cancellationToken).ConfigureAwait(false);
+        return new MemoryStream(bytes, false);
     }
 }

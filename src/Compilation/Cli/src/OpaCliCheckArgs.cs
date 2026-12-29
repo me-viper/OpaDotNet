@@ -1,4 +1,4 @@
-using System.Text;
+using System.Globalization;
 
 using OpaDotNet.Compilation.Abstractions;
 
@@ -12,46 +12,39 @@ internal class OpaCliCheckArgs(CheckParameters parameters)
 
     public override string ToString()
     {
-        var result = new StringBuilder();
-
-        result.Append(SourcePath);
+        var result = new CliArguments().Value(SourcePath);
 
         if (parameters.IsBundle)
-            result.Append(" -b");
+            result.Raw("-b");
 
         if (!string.IsNullOrWhiteSpace(CapabilitiesFile))
-            result.Append($" --capabilities \"{CapabilitiesFile}\"");
-        else
-        {
-            if (!string.IsNullOrWhiteSpace(parameters.CapabilitiesVersion))
-                result.Append($" --capabilities {parameters.CapabilitiesVersion}");
-        }
+            result.Option("--capabilities", CapabilitiesFile);
+        else if (!string.IsNullOrWhiteSpace(parameters.CapabilitiesVersion))
+            result.Option("--capabilities", parameters.CapabilitiesVersion);
 
-        result.Append($" --format {parameters.Format.ToString("G").ToLowerInvariant()}");
+        result.Option("--format", parameters.Format.ToString("G").ToLowerInvariant());
 
-        if (parameters.Ignore is { Count: > 0 })
-        {
-            foreach (var s in parameters.Ignore)
-                result.Append($" --ignore \"{s}\"");
-        }
+        foreach (var s in parameters.Ignore ?? new HashSet<string>())
+            result.Option("--ignore", s);
 
         if (parameters.MaxErrors.HasValue)
-            result.Append($" --max-errors {parameters.MaxErrors.Value}");
+            result.Option("--max-errors", parameters.MaxErrors.Value.ToString(CultureInfo.InvariantCulture));
 
+        // opa runs in a different working directory.
         if (!string.IsNullOrWhiteSpace(parameters.Schema))
-            result.Append($" --schema {parameters.Schema}");
+            result.Option("--schema", Path.GetFullPath(parameters.Schema));
 
         if (parameters.Strict)
-            result.Append(" --strict");
+            result.Raw("--strict");
 
         switch (parameters.RegoVersion)
         {
             case RegoVersion.V0:
-                result.Append(" --v0-compatible");
+                result.Raw("--v0-compatible");
                 break;
 
             case RegoVersion.V0CompatV1:
-                result.Append(" --v0-v1");
+                result.Raw("--v0-v1");
                 break;
         }
 

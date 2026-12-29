@@ -52,6 +52,13 @@ which accept `CompilationParameters` instead:
 
 `CompilationParameters.CapabilitiesStream` has been removed as well. Use `CapabilitiesBytes` instead.
 
+`RegoCliCompiler` stores build artifacts in the system temporary directory instead of the directory with policies. If the
+temporary directory is not writable, or you use artifacts kept by `RegoCliCompilerOptions.PreserveBuildArtifacts`, set
+`CompilationParameters.OutputPath` (`RegoCompilerOptions.OutputPath` in `OpaDotNet.Extensions.AspNetCore`).
+
+If `CancellationToken` is cancelled, `RegoCliCompiler` throws `OperationCanceledException` instead of
+`RegoCompilationException`.
+
 ## From v2.x to 3.x
 
 ### Evaluator factories

@@ -14,12 +14,15 @@ internal class OpaCliWrapper
 
     private readonly ILogger _logger;
 
+    private readonly TimeSpan _timeout;
+
     public OpaCliVersion VersionInfo { get; } = new();
 
-    private OpaCliWrapper(string opaCliPath, ILogger? logger)
+    private OpaCliWrapper(string opaCliPath, ILogger? logger, TimeSpan timeout)
     {
         _opaCliPath = opaCliPath;
         _logger = logger ?? NullLogger.Instance;
+        _timeout = timeout;
     }
 
     private ProcessStartInfo CreateProcess(string command, string? args)
@@ -32,6 +35,10 @@ internal class OpaCliWrapper
             CreateNoWindow = true,
             RedirectStandardError = true,
             RedirectStandardOutput = true,
+
+            // opa always writes UTF-8 regardless of the console code page.
+            StandardErrorEncoding = Encoding.UTF8,
+            StandardOutputEncoding = Encoding.UTF8,
         };
     }
 
@@ -43,15 +50,14 @@ internal class OpaCliWrapper
         bool suppressLogging = false,
         CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+
         using var process = Process.Start(psi);
 
         sourcePath ??= AppContext.BaseDirectory;
 
         if (process == null)
             throw new RegoCompilationException(sourcePath, "Failed to start compilation process");
-
-        process.BeginOutputReadLine();
-        process.BeginErrorReadLine();
 
         process.OutputDataReceived += (_, ea) =>
         {
@@ -74,9 +80,13 @@ internal class OpaCliWrapper
             writeError?.Invoke(ea.Data);
         };
 
+        // Subscribe before reading starts, otherwise first lines can be lost.
+        process.BeginOutputReadLine();
+        process.BeginErrorReadLine();
+
         _logger.LogDebug("Running [{Cli} {Args}]", psi.FileName, psi.Arguments);
 
-        using var timeoutCancellationToken = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        using var timeoutCancellationToken = new CancellationTokenSource(_timeout);
         using var ct = CancellationTokenSource.CreateLinkedTokenSource(
             cancellationToken,
             timeoutCancellationToken.Token
@@ -88,8 +98,11 @@ internal class OpaCliWrapper
         }
         catch (OperationCanceledException ex)
         {
+            await KillAsync(process).ConfigureAwait(false);
+
+            cancellationToken.ThrowIfCancellationRequested();
+
             _logger.LogError(ex, "Failed to complete compilation within specified timeout");
-            process.Kill(true);
 
             throw new RegoCompilationException(
                 sourcePath,
@@ -99,6 +112,22 @@ internal class OpaCliWrapper
         }
 
         return process.ExitCode;
+    }
+
+    private async Task KillAsync(Process process)
+    {
+        try
+        {
+            process.Kill(true);
+
+            // Process can hold build artifacts until it exits.
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            await process.WaitForExitAsync(cts.Token).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to stop opa cli");
+        }
     }
 
     public async Task Build(OpaCliBuildArgs args, CancellationToken cancellationToken)
@@ -156,7 +185,7 @@ internal class OpaCliWrapper
         _logger.LogInformation("Writing {Version} capabilities to {File}", version, outputFileName);
 
         var code = await Run(
-            CreateProcess("capabilities", $"--version {version}"),
+            CreateProcess("capabilities", new CliArguments().Option("--version", version).ToString()),
             p => sw.WriteLine(p),
             null,
             AppContext.BaseDirectory,
@@ -238,15 +267,20 @@ internal class OpaCliWrapper
     public static async Task<OpaCliWrapper> Create(
         string opaCli = "opa",
         ILogger? logger = null,
+        TimeSpan? timeout = null,
         CancellationToken cancellationToken = default)
     {
         try
         {
-            var result = new OpaCliWrapper(opaCli, logger);
+            var result = new OpaCliWrapper(opaCli, logger, timeout ?? RegoCliCompilerOptions.DefaultTimeout);
             await result.GetVersionInfo(cancellationToken).ConfigureAwait(false);
             return result;
         }
         catch (RegoCompilationException)
+        {
+            throw;
+        }
+        catch (OperationCanceledException)
         {
             throw;
         }
