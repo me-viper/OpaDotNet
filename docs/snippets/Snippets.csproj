@@ -57,6 +57,12 @@
     <None Update="evaluation\policy.rego">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </None>
+    <None Update="evaluation\print.rego">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </None>
+    <None Update="evaluation\roles.rego">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </None>
     <None Update="evaluation\data.json">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </None>

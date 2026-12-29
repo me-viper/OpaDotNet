@@ -57,9 +57,33 @@ them between evaluations to change the data.
 
 [!code-csharp[](~/snippets/Evaluation.cs#EvaluationReset)]
 
-On ABI 1.3+ policies you can also change part of the data without replacing all of it through
-[IUpdateDataFeature](xref:OpaDotNet.Wasm.Features.IUpdateDataFeature), available from
-`IOpaEvaluator.TryGetFeature`.
+### Update part of the data
+
+Policies with [ABI](../ABI.md) 1.3 or newer can change part of the data without replacing all of it. Use
+[IUpdateDataFeature](xref:OpaDotNet.Wasm.Features.IUpdateDataFeature), for example, if the data is large and changes often:
+
+[!code-rego[](~/snippets/evaluation/roles.rego)]
+
+[!code-csharp[](~/snippets/Debugging.cs#UpdateDataUsings)]
+
+[!code-csharp[](~/snippets/Debugging.cs#UpdateData)]
+
+- `UpdateDataPath` adds or replaces the value at the path. Missing parent objects are created. The value is replaced, not
+  merged with the existing one.
+- `RemoveDataPath` removes the value at the path. Nothing happens if there is no such path.
+- The path consists of object keys. It can't be empty or go through arrays and other values which are not objects. To
+  change an array, replace all of it.
+- After `IOpaEvaluator.Reset` there is no data to update, so call one of the `SetData*` methods first, for example with `{}`.
+
+Changes apply only to this evaluator and are lost when `SetData*` or `Reset` is called.
+
+> [!WARNING]
+> Arguments are not fully validated:
+>
+> - Pass only valid JSON to `UpdateDataPath`. Malformed JSON isn't reported, but makes results of later evaluations wrong.
+> - Never pass a path which goes through a string, number or other scalar to `RemoveDataPath`. It can terminate the process.
+>
+> If an update throws `OpaEvaluationException`, set the whole data again with `SetData*` before making other updates.
 
 ## Evaluate policy with optional input
 
