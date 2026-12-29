@@ -11,6 +11,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.TestHost" Version="10.0.16" />
     <PackageReference Include="Microsoft.Testing.Extensions.CodeCoverage" Version="18.12.0" />
     <PackageReference Include="xunit.v3.mtp-v2" Version="4.0.4" />
   </ItemGroup>
@@ -19,6 +20,7 @@
     <ProjectReference Include="..\..\src\Wasm\src\OpaDotNet.Wasm.csproj" />
     <ProjectReference Include="..\..\src\Compilation\Cli\src\OpaDotNet.Compilation.Cli.csproj" />
     <ProjectReference Include="..\..\src\Compilation\Interop\src\OpaDotNet.Compilation.Interop.csproj" />
+    <ProjectReference Include="..\..\src\Extensions.AspNetCore\src\OpaDotNet.Extensions.AspNetCore.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -44,6 +46,12 @@
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </None>
     <None Update="builtins\custom-builtins-policy.rego">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </None>
+    <None Update="aspnet\example.rego">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </None>
+    <None Update="aspnet-reasons\reasons.rego">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </None>
     <None Update="evaluation\policy.rego">

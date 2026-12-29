@@ -18,44 +18,53 @@ the current request (or any object you supply) using a pooled `IOpaEvaluator`.
 
 ## Quick start
 
-```csharp
-var builder = WebApplication.CreateBuilder(args);
+### 1. Install packages
 
-builder.Services.AddOpaAuthorization(
-    cfg =>
-    {
-        // Compile .rego sources by shelling out to the `opa` CLI.
-        cfg.AddCompiler<RegoCliCompiler>();
-
-        // Compile a directory of .rego files on startup (and on change, see MonitoringInterval below).
-        cfg.AddFileSystemPolicySource();
-
-        cfg.AddConfiguration(
-            p =>
-            {
-                p.PolicyBundlePath = "./Policy";
-                p.AllowedHeaders.Add(".*");
-            }
-            );
-
-        // Pass `Path` as `input.path`, `Method` as `input.method` etc.
-        cfg.AddJsonOptions(p => p.PropertyNamingPolicy = JsonNamingPolicy.CamelCase);
-    }
-    );
-
-builder.Services.AddAuthentication(/* ... */);
-builder.Services.AddAuthorization();
-
-var app = builder.Build();
-
-app.UseAuthentication();
-app.UseAuthorization();
-
-// Evaluates the `allow` rule in the `example` package (Rego: package example).
-app.MapGet("/allow", [OpaPolicyAuthorize("example", "allow")]() => "Hi!");
-
-app.Run();
+```sh
+dotnet add package OpaDotNet.Extensions.AspNetCore
+dotnet add package OpaDotNet.Compilation.Cli
 ```
+
+`RegoCliCompiler` requires the `opa` CLI tool, see [Cli Compiler](~/articles/compilation/cli.md).
+
+### 2. Create a policy
+
+Create `aspnet/example.rego` file:
+
+[!code-rego[](~/snippets/aspnet/example.rego)]
+
+The application reads the file at runtime, so copy it to the output directory:
+
+```xml
+<ItemGroup>
+  <None Update="aspnet\**\*" CopyToOutputDirectory="PreserveNewest" />
+</ItemGroup>
+```
+
+`PolicyBundlePath` is resolved against the current directory of the process.
+
+### 3. Configure the application
+
+[!code-csharp[](~/snippets/AspNetCore.cs#AspNetUsings)]
+
+[!code-csharp[](~/snippets/AspNetCore.cs#AspNetQuickStartServices)]
+
+[!code-csharp[](~/snippets/AspNetCore.cs#AspNetQuickStartApp)]
+
+Run the application with `app.Run()`. `GET /hello` returns `Hi!`.
+
+### Entrypoints
+
+Only rules compiled as entrypoints can be used in `Opa/{module}/{rule}`. There are two ways to declare them:
+
+- Annotate the rule with `# METADATA` and `# entrypoint: true`, as in the policy above. An annotated package is an
+  entrypoint too, use `[OpaPolicyAuthorize("example", null)]` to evaluate it.
+- List them in `Compiler.Entrypoints` of `OpaAuthorizationOptions`, for example `example/allow`.
+
+Use `/` to separate parts of the package name: a rule `allow` in `package app.orders` is `Opa/app/orders/allow`.
+
+If there are no entrypoints, compilation fails and the application doesn't start. If the requested rule is not an entrypoint,
+evaluation fails: the error is logged and the request is denied.
 
 > [!IMPORTANT]
 > Call `AddOpaAuthorization` *before* `AddAuthorization`, `AddControllers` or anything else that registers ASP.NET
@@ -66,7 +75,8 @@ app.Run();
 > [!IMPORTANT]
 > `AddOpaAuthorization` only wires up services — you still need `AddCompiler<T>()` and one policy source
 > (`AddFileSystemPolicySource()`, `AddConfigurationPolicySource(...)`, or `AddPolicySource<CompiledBundlePolicySource>()`)
-> or the evaluator has nothing to load.
+> or the evaluator has nothing to load. `AddAuthentication()` is required too, even if policies don't need the user:
+> without it the application fails to start with `Unable to resolve service for type 'System.TimeProvider'`.
 
 ## Requesting a decision
 
@@ -75,36 +85,41 @@ app.Run();
 `[OpaPolicyAuthorize(module, rule)]` builds the policy name `Opa/{module}/{rule}` for you:
 
 ```csharp
-app.MapGet("/allow", [OpaPolicyAuthorize("example", "allow")]() => "Hi!");
+[OpaPolicyAuthorize("example", "allow")]
 ```
 
 This is equivalent to the plain ASP.NET Core `[Authorize]` attribute, since `OpaPolicyProvider` recognizes the
 `Opa/...` name directly:
 
-```csharp
-app.MapGet("/allow2", [Authorize("Opa/example/allow")]() => "Hi!");
-```
+[!code-csharp[](~/snippets/AspNetCore.cs#AspNetAuthorizeAttribute)]
 
 In both cases the default `OpaPolicyHandler` builds the input document from the current `HttpContext` (see
 [Policy input](#policy-input)) and evaluates `example/allow`.
+
+### Anonymous users
+
+> [!WARNING]
+> `Opa/...` policies don't require an authenticated user. If the rule is satisfied, the request is allowed, even if it's
+> anonymous. The fallback policy (`AuthorizationOptions.FallbackPolicy`) doesn't help, because ASP.NET Core ignores it for
+> endpoints with authorization attributes.
+
+Either add `[Authorize]`, which applies the default ASP.NET Core policy, or check the user in Rego:
+
+[!code-csharp[](~/snippets/AspNetCore.cs#AspNetRequireUser)]
+
+Checking claims in Rego requires `IncludeClaimsInHttpRequest = true`, otherwise `input.claims` is always empty.
+
+If the policy denies the request, ASP.NET Core challenges anonymous users (401 or redirect to the login page) and forbids
+authenticated ones (403).
 
 ### Imperative authorization with a custom input
 
 Call `IAuthorizationService.AuthorizeAsync` directly when you want to pass your own object as `input` instead of
 deriving it from the request:
 
-```csharp
-app.MapGet(
-    "/resource/{name}",
-    ([FromServices] IAuthorizationService azs, ClaimsPrincipal user, string name) =>
-    {
-        var result = azs.AuthorizeAsync(user, new ResourcePolicyInput(name), "opa/example/check_resource");
-        return result.Result.Succeeded ? Results.Ok($"Got access to {name}") : Results.Forbid();
-    }
-    );
+[!code-csharp[](~/snippets/AspNetCore.cs#AspNetResourceInput)]
 
-internal record ResourcePolicyInput(string Resource);
-```
+[!code-csharp[](~/snippets/AspNetCore.cs#AspNetImperative)]
 
 `ResourcePolicyInput` is serialized to JSON and becomes `input` on the Rego side. With the camel case naming policy from
 the [quick start](#quick-start) the property is available as `input.resource`, without it as `input.Resource` (see
@@ -116,12 +131,7 @@ The default `OpaPolicyHandler` only activates for `HttpContext`/`HttpRequest` re
 resource type distinctly, register `OpaPolicyHandler<TResource>` (or a subclass of it) as an additional
 `IAuthorizationHandler`:
 
-```csharp
-builder.Services.AddOpaAuthorization(/* ... */);
-
-// Must be registered after AddOpaAuthorization to keep the default OpaPolicyHandler.
-builder.Services.AddSingleton<IAuthorizationHandler, OpaPolicyHandler<ResourcePolicyInput>>();
-```
+[!code-csharp[](~/snippets/AspNetCore.cs#AspNetResourceHandler)]
 
 > [!IMPORTANT]
 > Register additional handlers *after* calling `AddOpaAuthorization`. If any `IAuthorizationHandler` is already registered,
@@ -141,19 +151,14 @@ For attribute-based and `HttpContext`-based authorization, the input document is
   patterns); by default no headers are forwarded, so you must opt in
 - `claims` — only included when `OpaAuthorizationOptions.IncludeClaimsInHttpRequest = true`
 
-```csharp
-p.AllowedHeaders.Add("^X-.*");   // forward custom X- headers
-p.IncludeClaimsInHttpRequest = true;
-```
+[!code-csharp[](~/snippets/AspNetCore.cs#AspNetPolicyInput)]
 
 ### JSON naming
 
 By default no naming policy is applied, so policies get C# property names as is: `input.Path`, `input.Method`,
 `input.Resource`. Use `AddJsonOptions` to change that:
 
-```csharp
-cfg.AddJsonOptions(p => p.PropertyNamingPolicy = JsonNamingPolicy.CamelCase);
-```
+[!code-csharp[](~/snippets/AspNetCore.cs#AspNetJsonNaming)]
 
 The same options are used to deserialize policy results, for example in a
 [custom authorization handler](#custom-authorization-handler). Header names are never changed. See
@@ -193,9 +198,7 @@ policies:
 defines where the data is available: `data.example` in the sample above, or the root of `data` if `package` is not
 specified.
 
-```csharp
-cfg.AddConfigurationPolicySource(builder.Configuration.GetSection("policies"));
-```
+[!code-csharp[](~/snippets/AspNetCore.cs#AspNetConfigurationSource)]
 
 All built-in sources support hot reload:
 
@@ -247,38 +250,63 @@ for how to implement `IOpaCustomBuiltins`.
 Override `OpaPolicyHandler.HandleRequirementAsync` when a plain allow/deny isn't enough — for example, to surface
 structured deny reasons from the policy result instead of a bare boolean:
 
-```csharp
-internal class CustomPolicyHandler : OpaPolicyHandler
-{
-    public CustomPolicyHandler(
-        IOpaPolicyService service,
-        IOptions<OpaAuthorizationOptions> options,
-        ILogger<CustomPolicyHandler> logger) : base(service, options, logger)
-    {
-    }
+[!code-csharp[](~/snippets/AspNetCore.cs#AspNetCustomHandlerUsings)]
 
-    protected override async Task HandleRequirementAsync(
-        AuthorizationHandlerContext context,
-        OpaPolicyRequirement requirement,
-        IHttpRequestPolicyInput resource)
-    {
-        var result = await Service.Evaluate<IHttpRequestPolicyInput, PolicyResult>(resource, requirement.Entrypoint);
+[!code-csharp[](~/snippets/AspNetCore.cs#AspNetCustomHandler)]
 
-        if (result.Deny.Length == 0)
-            context.Succeed(requirement);
-        else
-            Logger.LogDebug("Denied: {Reasons}", string.Join("\n", result.Deny.Select(p => p.Reason)));
-    }
-}
-
-internal record PolicyResult { public DenyReason[] Deny { get; set; } = []; }
-internal record DenyReason { public string? Reason { get; set; } }
-```
+[!code-csharp[](~/snippets/AspNetCore.cs#AspNetCustomHandlerRegister)]
 
 > [!IMPORTANT]
 > Register a custom `IAuthorizationHandler` *before* calling `AddOpaAuthorization` — `AddOpaAuthorization` registers
 > the default `OpaPolicyHandler` with `TryAddSingleton`, so if any `IAuthorizationHandler` is already registered the
 > default handler is not registered at all and yours is the only one handling `Opa/...` requirements.
+
+## Diagnostics
+
+### Metrics
+
+The package publishes metrics with the `OpaDotNet.Extensions.AspNetCore` meter:
+
+| Metric                             | Type          | Tags     | Description                                                  |
+|------------------------------------|---------------|----------|--------------------------------------------------------------|
+| `opadotnet_policies_allowed`       | Counter       | `policy` | Allowed policy decisions.                                    |
+| `opadotnet_policies_denied`        | Counter       | `policy` | Denied policy decisions.                                     |
+| `opadotnet_policies_failed`        | Counter       | `policy` | Evaluations failed with an error. These requests are denied. |
+| `opadotnet_compilations_succeeded` | Counter       |          | Successful policy compilations, including hot reloads.       |
+| `opadotnet_compilations_failed`    | Counter       |          | Failed policy compilations.                                  |
+| `opadotnet_evaluator_instances`    | UpDownCounter |          | `IOpaEvaluator` instances which are currently alive.         |
+
+`policy` is the entrypoint, e.g. `example/allow`.
+
+To watch them use [dotnet-counters](https://learn.microsoft.com/dotnet/core/diagnostics/dotnet-counters):
+
+```sh
+dotnet-counters monitor -n <process name> --counters OpaDotNet.Extensions.AspNetCore
+```
+
+To export them with OpenTelemetry, add the meter with `AddMeter("OpaDotNet.Extensions.AspNetCore")`.
+
+> [!NOTE]
+> Allowed and denied decisions are counted by the default handlers. A
+> [custom handler](#custom-authorization-handler) which overrides `HandleRequirementAsync` has to count them itself.
+> Direct calls to `IOpaPolicyService` are not counted either.
+
+### Logging
+
+Policy evaluation and compilation errors are logged as `Error`, and so are errors thrown by built-in functions. Policy
+decisions and output of the Rego `print()` function are logged as `Debug`, so enable it to troubleshoot policies:
+
+```json
+{
+  "Logging": {
+    "LogLevel": {
+      "OpaDotNet.Extensions.AspNetCore": "Debug"
+    }
+  }
+}
+```
+
+`print()` calls are removed from policies if `Compiler.DisablePrintStatements` is `true`.
 
 ## Configuration reference
 
