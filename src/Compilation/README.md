@@ -16,9 +16,9 @@ Backend for packaging OPA policy and data files into bundles for [OpaDotNet](htt
 
 Which one you should be using?
 
-Use `OpaDotNet.Compilation.Cli` if you have `opa` CLI [tool](https://www.openpolicyagent.org/docs/latest/cli) installed or you need to check policies for errors without compiling them. Suitable for web applications and/or applications running in Docker containers. See [README](./src/OpaDotNet.Compilation.Cli) for more details.
+Use `OpaDotNet.Compilation.Cli` if you have `opa` CLI [tool](https://www.openpolicyagent.org/docs/latest/cli) installed or you need to check policies for errors without compiling them. Suitable for web applications and/or applications running in Docker containers. See [README](./Cli/src/README.md) for more details.
 
-Use `OpaDotNet.Compilation.Interop` if you need compilation only and want to avoid having external dependencies. Suitable for libraries, console application etc. See [README](./src/OpaDotNet.Compilation.Interop/README.md) for more details.
+Use `OpaDotNet.Compilation.Interop` if you need compilation only and want to avoid having external dependencies. Suitable for libraries, console application etc. See [README](./Interop/src/README.md) for more details.
 
 For more information you can check the [guide](https://me-viper.github.io/OpaDotNet/articles/compilation/compilation.html).
 
@@ -77,7 +77,7 @@ using var bundleStream = await compiler.CompileFileAsync(
 
 ### Prerequisites
 
-- go lang v1.20
+- go lang v1.26
 - dotnet SDK 11.0
 - opa cli
 
@@ -97,5 +97,5 @@ using var bundleStream = await compiler.CompileFileAsync(
 ### Build and Test
 
 - Run `./Interop/build.ps1` Compile [Opa.Interop](./Interop/opa-native) libraries
-- Run `dotnet build` to build the project or use Visual Studio to build `OpaDotNet.sln`
+- Run `dotnet build` to build the project or use Visual Studio to build `OpaDotNet.slnx`
 - Run `dotnet test` to test the project or use Visual Studio test explorer.

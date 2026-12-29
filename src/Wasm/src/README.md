@@ -99,7 +99,7 @@ opa build -t wasm -e example/hello example.rego
 ```
 
 Which is compiling the `example.rego` policy file.
-The result will be an OPA bundle with the `policy.wasm` binary included. See [./samples](./samples) for a more
+The result will be an OPA bundle with the `policy.wasm` binary included. See [samples](https://github.com/me-viper/OpaDotNet/tree/main/src/Wasm/samples) for a more
 comprehensive example.
 
 See `opa build --help` for more details.
