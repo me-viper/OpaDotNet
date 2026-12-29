@@ -296,6 +296,35 @@ public class SdkBuiltinsTests(ITestOutputHelper output) : SdkTestBase(output)
         Assert.Equal(expected, import.Output.ToString());
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Trace(bool customPrinter)
+    {
+        var src = """
+            package sdk
+
+            t1 if trace("hi")
+            """;
+
+        var import = new DebugImports();
+
+        using var eval = await Build(
+            src,
+            "sdk",
+            customBuiltins: p =>
+            {
+                if (customPrinter)
+                    p.CustomBuiltins.Add(import);
+            }
+            );
+
+        var result = eval.EvaluateValue(new { t1 = false }, "sdk");
+
+        Assert.True(result.t1);
+        Assert.Equal(customPrinter ? "hi" : string.Empty, import.Output.ToString());
+    }
+
     [Fact]
     public async Task UuidRfc4122()
     {

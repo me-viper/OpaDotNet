@@ -1,3 +1,5 @@
+using System.Text.Json.Nodes;
+
 using OpaDotNet.InternalTesting;
 using OpaDotNet.Wasm.Features;
 using OpaDotNet.Wasm.Internal;
@@ -184,5 +186,150 @@ public class ExtensibilityTests : IAsyncLifetime
 
         var result2 = engine.EvaluatePredicate(initialInput);
         Assert.True(result2.Result);
+    }
+
+    private const string NestedData = """{"arr":[1,{"a":1}],"num":1,"obj":{"a":{"b":1}},"str":"s","world":"world"}""";
+
+    private static OpaWasmEvaluator CreateV13(string? data)
+    {
+        using var wasm = File.OpenRead(Path.Combine("TestData", "basics", "simple-1.3.wasm"));
+        var engine = (OpaWasmEvaluator)OpaWasmEvaluatorFactory.Create(wasm);
+
+        if (data != null)
+            engine.SetDataFromRawJson(data);
+
+        return engine;
+    }
+
+    private static IUpdateDataFeature GetUpdateFeature(OpaWasmEvaluator engine)
+    {
+        Assert.True(engine.TryGetFeature<IUpdateDataFeature>(out var result));
+        return result;
+    }
+
+    private static void AssertUsable(OpaWasmEvaluator engine, IUpdateDataFeature feature)
+    {
+        for (var i = 0; i < 10; i++)
+        {
+            feature.UpdateDataPath("""{"x":[1,2,3]}""", ["obj", "new", "value"]);
+            Assert.True(engine.EvaluatePredicate(new { message = "world" }).Result);
+            feature.RemoveDataPath(["obj", "new"]);
+            Assert.True(engine.EvaluatePredicate(new { message = "world" }).Result);
+        }
+
+        AssertData(NestedData, engine);
+    }
+
+    private static void AssertData(string expected, OpaWasmEvaluator engine)
+    {
+        Assert.True(
+            JsonNode.DeepEquals(JsonNode.Parse(expected), JsonNode.Parse(engine.DumpData())),
+            engine.DumpData()
+            );
+    }
+
+    [Theory]
+    [InlineData("num", "a")]
+    [InlineData("str", "a")]
+    [InlineData("arr", "0")]
+    [InlineData("arr", "1", "a")]
+    [InlineData("num", "a", "b")]
+    [InlineData("obj", "a", "b", "c")]
+    [InlineData]
+    public void InvalidPath(params string[] path)
+    {
+        using var engine = CreateV13(NestedData);
+        var feature = GetUpdateFeature(engine);
+
+        Assert.Throws<OpaEvaluationException>(() => feature.RemoveDataPath(path));
+        AssertData(NestedData, engine);
+
+        Assert.Throws<OpaEvaluationException>(() => feature.UpdateDataPath("{\"a\":[1]}", path));
+        AssertData(NestedData, engine);
+
+        Assert.Throws<OpaEvaluationException>(() => feature.RemoveDataPath(path));
+        AssertUsable(engine, feature);
+    }
+
+    [Theory]
+    [InlineData("missing")]
+    [InlineData("missing", "a", "b")]
+    [InlineData("obj", "missing")]
+    [InlineData("obj", "a", "missing", "b")]
+    public void RemoveMissingPath(params string[] path)
+    {
+        using var engine = CreateV13(NestedData);
+        var feature = GetUpdateFeature(engine);
+
+        feature.RemoveDataPath(path);
+
+        AssertUsable(engine, feature);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("{oops")]
+    [InlineData("text")]
+    public void UpdateDataInvalidJson(string json)
+    {
+        using var engine = CreateV13(NestedData);
+        var feature = GetUpdateFeature(engine);
+
+        Assert.Throws<OpaEvaluationException>(() => feature.UpdateDataPath(json, ["obj", "a"]));
+
+        AssertUsable(engine, feature);
+    }
+
+    [Fact]
+    public void UpdateDataNull()
+    {
+        using var engine = CreateV13("{}");
+
+        GetUpdateFeature(engine).UpdateDataPath("null", ["a"]);
+
+        AssertData("""{"a":null}""", engine);
+    }
+
+    [Fact]
+    public void UpdateDataWithoutData()
+    {
+        using var engine = CreateV13(null);
+        var feature = GetUpdateFeature(engine);
+
+        Assert.Throws<OpaEvaluationException>(() => feature.UpdateDataPath("1", ["a"]));
+        Assert.Throws<OpaEvaluationException>(() => feature.RemoveDataPath(["a"]));
+
+        engine.SetDataFromRawJson(NestedData);
+        AssertUsable(engine, feature);
+
+        engine.Reset();
+        Assert.Throws<OpaEvaluationException>(() => feature.UpdateDataPath("1", ["a"]));
+    }
+
+    [Fact]
+    public void RemoveDataNonObjectRoot()
+    {
+        using var engine = CreateV13("[1]");
+
+        Assert.Throws<OpaEvaluationException>(() => GetUpdateFeature(engine).RemoveDataPath(["a"]));
+        AssertData("[1]", engine);
+    }
+
+    [Fact]
+    public void RemoveDataManyKeys()
+    {
+        var keys = Enumerable.Range(0, 1000).Select(p => $"ключ \"{p}\"").ToArray();
+        var data = keys.ToDictionary(p => p, p => (object)new Dictionary<string, object> { [p] = 1, ["num"] = 1 });
+
+        using var engine = CreateV13(JsonSerializer.Serialize(data));
+        var feature = GetUpdateFeature(engine);
+
+        foreach (var key in keys)
+        {
+            Assert.Throws<OpaEvaluationException>(() => feature.RemoveDataPath([key, "num", "a"]));
+            feature.RemoveDataPath([key, key]);
+        }
+
+        AssertData(JsonSerializer.Serialize(keys.ToDictionary(p => p, _ => new { num = 1 })), engine);
     }
 }

@@ -104,7 +104,7 @@ public partial class DocSamples
         Assert.True(engine.EvaluatePredicate(new { user = "bob" }).Result);
         Assert.False(engine.EvaluatePredicate(new { user = "alice" }).Result);
 
-        // Array elements can't be updated. SetData* restores the evaluator after the failure.
+        // Array elements can't be updated.
         data.UpdateDataPath("[1, 2]", ["array"]);
         Assert.Throws<OpaEvaluationException>(() => data.UpdateDataPath("3", ["array", "0"]));
 

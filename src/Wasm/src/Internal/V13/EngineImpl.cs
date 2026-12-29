@@ -45,37 +45,73 @@ internal class EngineImpl<TAbi> : V12.EngineImpl<TAbi>, IUpdateDataFeature
     void IUpdateDataFeature.UpdateDataPath(ReadOnlySpan<char> dataJson, IEnumerable<string> path)
     {
         ArgumentNullException.ThrowIfNull(path);
+        EnsureHasData();
 
         Abi.HeapBlocksRestore();
 
-        var valPtr = WriteJsonString(dataJson);
-        var pathPtr = WriteJson(path);
-        var result = Abi.ValueAddPath(DataPtr, pathPtr, valPtr);
+        try
+        {
+            var valPtr = WriteJsonString(dataJson);
 
-        if (result != OpaResult.Ok)
-            throw new OpaEvaluationException($"Failed to update data: {result}");
+            if (valPtr == nint.Zero)
+                throw new OpaEvaluationException("Failed to update data: value is not a valid JSON");
 
-        Abi.ValueFree(pathPtr);
-        Abi.HeapBlocksStash();
+            var pathPtr = WriteJson(path);
+            var result = Abi.ValueAddPath(DataPtr, pathPtr, valPtr);
 
-        EvalHeapPtr = Abi.HeapPrtGet();
+            Abi.ValueFree(pathPtr);
+
+            if (result != OpaResult.Ok)
+            {
+                Abi.ValueFree(valPtr);
+                throw new OpaEvaluationException($"Failed to update data: {result}");
+            }
+        }
+        finally
+        {
+            CompleteUpdate();
+        }
     }
 
     void IUpdateDataFeature.RemoveDataPath(IEnumerable<string> path)
     {
         ArgumentNullException.ThrowIfNull(path);
+        EnsureHasData();
+
+        var keys = path.ToArray();
+
+        // opa_value_remove_path doesn't check type of the parent and corrupts memory if it's not an object.
+        if (!DataReader.CanRemove(Memory, DataPtr, keys))
+            throw new OpaEvaluationException($"Failed to update data: {OpaResult.InvalidType}");
 
         Abi.HeapBlocksRestore();
 
-        var pathPtr = WriteJson(path);
-        var result = Abi.ValueRemovePath(DataPtr, pathPtr);
+        try
+        {
+            var pathPtr = WriteJson(keys);
+            var result = Abi.ValueRemovePath(DataPtr, pathPtr);
 
-        if (result != OpaResult.Ok)
-            throw new OpaEvaluationException($"Failed to update data: {result}");
+            Abi.ValueFree(pathPtr);
 
-        Abi.ValueFree(pathPtr);
+            if (result != OpaResult.Ok)
+                throw new OpaEvaluationException($"Failed to update data: {result}");
+        }
+        finally
+        {
+            CompleteUpdate();
+        }
+    }
+
+    private void EnsureHasData()
+    {
+        if (DataPtr == BasePtr)
+            throw new OpaEvaluationException("Failed to update data: external data is not set");
+    }
+
+    // Must be called after failures too, otherwise free blocks are lost and the next update corrupts memory.
+    private void CompleteUpdate()
+    {
         Abi.HeapBlocksStash();
-
         EvalHeapPtr = Abi.HeapPrtGet();
     }
 }

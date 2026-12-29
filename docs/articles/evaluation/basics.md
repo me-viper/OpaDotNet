@@ -77,13 +77,7 @@ Policies with [ABI](../ABI.md) 1.3 or newer can change part of the data without 
 
 Changes apply only to this evaluator and are lost when `SetData*` or `Reset` is called.
 
-> [!WARNING]
-> Arguments are not fully validated:
->
-> - Pass only valid JSON to `UpdateDataPath`. Malformed JSON isn't reported, but makes results of later evaluations wrong.
-> - Never pass a path which goes through a string, number or other scalar to `RemoveDataPath`. It can terminate the process.
->
-> If an update throws `OpaEvaluationException`, set the whole data again with `SetData*` before making other updates.
+If the path is not valid or the value is not valid JSON, `OpaEvaluationException` is thrown and the data stays the same.
 
 ## Evaluate policy with optional input
 

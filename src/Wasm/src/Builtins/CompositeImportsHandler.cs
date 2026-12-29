@@ -135,7 +135,7 @@ internal sealed class CompositeImportsHandler : IOpaImportsAbi
                         return Print(args[0].As<JsonArray>(), context.JsonSerializerOptions);
                     case "trace.1":
                         ((IOpaImportsAbi)this).Print([args[0].As<string>()]);
-                        return null;
+                        return true;
                     default:
                         return CallDefault(context, args);
                 }
