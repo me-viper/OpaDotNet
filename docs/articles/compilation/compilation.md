@@ -11,7 +11,7 @@ OpaDotNet provides two options for policy compilation:
 
 Which one you should be using?
 
-Use `OpaDotNet.Compilation.Cli` if you have `opa` CLI tool available or you need functionality besides compilation (running tests, syntax checking etc.). Suitable for web applications and/or applications running in Docker containers. See [Cli Compiler](cli.md) for more details.
+Use `OpaDotNet.Compilation.Cli` if you have `opa` CLI tool available or you need to check policies for errors without compiling them. Suitable for web applications and/or applications running in Docker containers. See [Cli Compiler](cli.md) for more details.
 
 Use `OpaDotNet.Compilation.Interop` if you need compilation only and want to avoid having external dependencies. Suitable for libraries, console application etc. See [SDK Interop Compiler](interop.md) for more details.
 

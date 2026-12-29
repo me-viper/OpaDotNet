@@ -37,6 +37,9 @@ builder.Services.AddOpaAuthorization(
                 p.AllowedHeaders.Add(".*");
             }
             );
+
+        // Pass `Path` as `input.path`, `Method` as `input.method` etc.
+        cfg.AddJsonOptions(p => p.PropertyNamingPolicy = JsonNamingPolicy.CamelCase);
     }
     );
 
@@ -103,7 +106,9 @@ app.MapGet(
 internal record ResourcePolicyInput(string Resource);
 ```
 
-`ResourcePolicyInput` is serialized as-is and becomes `input` on the Rego side (`input.resource`).
+`ResourcePolicyInput` is serialized to JSON and becomes `input` on the Rego side. With the camel case naming policy from
+the [quick start](#quick-start) the property is available as `input.resource`, without it as `input.Resource` (see
+[JSON naming](#json-naming)).
 
 ### Handling a specific resource type
 
@@ -112,13 +117,23 @@ resource type distinctly, register `OpaPolicyHandler<TResource>` (or a subclass 
 `IAuthorizationHandler`:
 
 ```csharp
+builder.Services.AddOpaAuthorization(/* ... */);
+
+// Must be registered after AddOpaAuthorization to keep the default OpaPolicyHandler.
 builder.Services.AddSingleton<IAuthorizationHandler, OpaPolicyHandler<ResourcePolicyInput>>();
 ```
+
+> [!IMPORTANT]
+> Register additional handlers *after* calling `AddOpaAuthorization`. If any `IAuthorizationHandler` is already registered,
+> `AddOpaAuthorization` doesn't register the default `OpaPolicyHandler`, and `Opa/...` policies are never satisfied for
+> regular HTTP requests. Register a handler before `AddOpaAuthorization` only to
+> [replace the default one](#custom-authorization-handler).
 
 ## Policy input
 
 For attribute-based and `HttpContext`-based authorization, the input document is built by
-`IHttpRequestPolicyInput.Build(...)` and includes:
+`IHttpRequestPolicyInput.Build(...)` and includes (names are given for the camel case naming policy, see
+[JSON naming](#json-naming)):
 
 - `method`, `scheme`, `host`, `pathBase`, `path`, `queryString`, `query`, `protocol`
 - `connection` (remote/local IP and port, client certificate PEM)
@@ -131,6 +146,19 @@ p.AllowedHeaders.Add("^X-.*");   // forward custom X- headers
 p.IncludeClaimsInHttpRequest = true;
 ```
 
+### JSON naming
+
+By default no naming policy is applied, so policies get C# property names as is: `input.Path`, `input.Method`,
+`input.Resource`. Use `AddJsonOptions` to change that:
+
+```csharp
+cfg.AddJsonOptions(p => p.PropertyNamingPolicy = JsonNamingPolicy.CamelCase);
+```
+
+The same options are used to deserialize policy results, for example in a
+[custom authorization handler](#custom-authorization-handler). Header names are never changed. See
+[JSON serialization](~/articles/evaluation/options.md#json-serialization) for details.
+
 ## Policy sources
 
 A policy source is responsible for producing (and, optionally, hot-reloading) a compiled policy bundle. Three are
@@ -142,29 +170,41 @@ built in:
 | `CompiledBundlePolicySource` | `AddPolicySource<CompiledBundlePolicySource>()`                                                            | An already-compiled `.tar.gz` wasm bundle file at `PolicyBundlePath` — no compiler needed.                                                        |
 | `ConfigurationPolicySource`  | `AddConfigurationPolicySource(IConfiguration)` or `AddConfigurationPolicySource(Action<OpaPolicyOptions>)` | Policy sources embedded directly in configuration, compiled with the registered `IRegoCompiler`.                                                  |
 
-`ConfigurationPolicySource` reads a map of named policies, each with a `package`, inline Rego `source`, and optional
-`data.json`/`data.yaml`:
+`ConfigurationPolicySource` reads a map of named policies. The key is the policy name, and each policy has inline Rego
+`source` and optional `package` and `data.json`/`data.yaml`:
 
 ```yaml
 policies:
-  - name: p1
+  p1:
+    package: example
+    data.yaml: |
+      admin: alice
     source: |
+      package example
+
       # METADATA
       # entrypoint: true
-      package example.allow
-
-      deny if {
-        false
+      allow if {
+        input.user == data.example.admin
       }
 ```
+
+`package` is the directory of the policy inside the bundle, with `/` as a separator (`p1/t1` for `package p1.t1`). It
+defines where the data is available: `data.example` in the sample above, or the root of `data` if `package` is not
+specified.
 
 ```csharp
 cfg.AddConfigurationPolicySource(builder.Configuration.GetSection("policies"));
 ```
 
-All built-in sources support hot reload when `OpaAuthorizationOptions.MonitoringInterval > TimeSpan.Zero`:
-`FileSystemPolicySource`/`CompiledBundlePolicySource` watch the file system for changes, `ConfigurationPolicySource`
-reacts to `IOptionsMonitor<OpaPolicyOptions>` changes. On a successful recompilation the evaluator pool
+All built-in sources support hot reload:
+
+- `FileSystemPolicySource` and `CompiledBundlePolicySource` watch the file system for changes if
+  `OpaAuthorizationOptions.MonitoringInterval > TimeSpan.Zero`.
+- `ConfigurationPolicySource` always reacts to `IOptionsMonitor<OpaPolicyOptions>` changes and ignores
+  `MonitoringInterval`. The configuration provider must support reloading (e.g. `reloadOnChange: true` for files).
+
+On a successful recompilation the evaluator pool
 (`PooledOpaPolicyService`) is swapped out atomically — in-flight evaluations on the old pool finish normally, new
 ones use the recompiled policy.
 
@@ -252,7 +292,7 @@ Key `OpaAuthorizationOptions` (set via `cfg.AddConfiguration(...)`):
 | `AllowedHeaders`             | Regex patterns of request headers forwarded into policy input. Empty by default.                                  |
 | `IncludeClaimsInHttpRequest` | Include the current user's claims in policy input. `false` by default.                                            |
 | `AuthenticationSchemes`      | Authentication schemes `Opa/...` policies are evaluated against.                                                  |
-| `MonitoringInterval`         | How often policy sources check for changes and hot-reload. `TimeSpan.Zero` disables hot reload.                   |
+| `MonitoringInterval`         | How often file-based policy sources check for changes. `TimeSpan.Zero` (default) disables their hot reload.       |
 | `MaximumEvaluatorsRetained`  | Max pooled `IOpaEvaluator` instances kept alive. Defaults to `Environment.ProcessorCount * 2`.                    |
 | `MaximumEvaluators`          | Caps concurrent evaluations; `0` (default) means unbounded.                                                       |
 
