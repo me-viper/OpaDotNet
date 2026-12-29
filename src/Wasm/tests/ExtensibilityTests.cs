@@ -375,6 +375,41 @@ public class ExtensibilityTests : IAsyncLifetime
             AssertUsable(engine, feature);
     }
 
+    [Theory]
+    [InlineData("simple-1.2.wasm")]
+    [InlineData("simple-1.3.wasm")]
+    public void SetEmptyData(string policy)
+    {
+        using var wasm = File.OpenRead(Path.Combine(BasePath, policy));
+        using var engine = (OpaWasmEvaluator)OpaWasmEvaluatorFactory.Create(wasm);
+        var input = new { message = "world" };
+
+        Action[] setters =
+        [
+            () => engine.SetDataFromRawJson(string.Empty),
+            () => engine.SetDataFromBytes([]),
+            () => engine.SetDataFromStream(null),
+            () => engine.SetDataFromStream(Stream.Null),
+            () => engine.SetData<object>(null),
+        ];
+
+        foreach (var setter in setters)
+        {
+            engine.SetDataFromRawJson(NestedData);
+            Assert.True(engine.EvaluatePredicate(input).Result);
+
+            setter();
+            Assert.False(engine.EvaluatePredicate(input).Result);
+            Assert.False(engine.EvaluatePredicate(input).Result);
+        }
+
+        engine.SetDataFromRawJson(NestedData);
+        Assert.True(engine.EvaluatePredicate(input).Result);
+
+        if (engine.TryGetFeature<IUpdateDataFeature>(out var feature))
+            AssertUsable(engine, feature);
+    }
+
     [Fact]
     public void SetDataFromSlowStream()
     {

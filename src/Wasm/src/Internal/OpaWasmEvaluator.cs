@@ -272,7 +272,10 @@ internal sealed class OpaWasmEvaluator : IOpaEvaluator
     public void SetData<T>(T? data) where T : class
     {
         if (data == null)
+        {
             _abi.SetData(ReadOnlySpan<char>.Empty);
+            return;
+        }
 
         var s = JsonSerializer.Serialize(data, JsonOptions);
         _abi.SetData(s);

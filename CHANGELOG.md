@@ -75,6 +75,8 @@
 * Fix `net.cidr_merge` to treat IPv4-mapped IPv6 addresses as IPv4
 * **Breaking:** Throw `OpaEvaluationException` if external data passed to `SetDataFromRawJson` or `SetDataFromStream`, or
   `data.json` of the bundle is malformed, instead of evaluating policies without the data
+* **Breaking:** Fix `SetDataFromRawJson` and `SetDataFromStream` keeping previous external data if the new one is empty or
+  `null`
 * Fix `SetDataFromStream` truncating data if the stream returns it in parts
 * Fix `trace` making the rule undefined
 * Fix `IUpdateDataFeature.UpdateDataPath` corrupting data if the value is not a valid JSON. Now it throws

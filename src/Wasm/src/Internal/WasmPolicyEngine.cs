@@ -97,7 +97,7 @@ internal abstract class WasmPolicyEngine<TAbi> : IWasmPolicyEngine
 
     public virtual void SetData(ReadOnlySpan<char> dataJson)
     {
-        Abi.HeapPtrSet(BasePtr);
+        ClearData();
 
         if (dataJson.IsEmpty)
             return;
@@ -107,7 +107,7 @@ internal abstract class WasmPolicyEngine<TAbi> : IWasmPolicyEngine
 
     public virtual void SetDataFromBytes(ReadOnlySpan<byte> data)
     {
-        Abi.HeapPtrSet(BasePtr);
+        ClearData();
 
         if (data.IsEmpty)
             return;
@@ -122,7 +122,7 @@ internal abstract class WasmPolicyEngine<TAbi> : IWasmPolicyEngine
 
     public virtual void SetData(Stream? data)
     {
-        Abi.HeapPtrSet(BasePtr);
+        ClearData();
 
         if (data == null || data.Length == 0)
             return;
@@ -142,10 +142,7 @@ internal abstract class WasmPolicyEngine<TAbi> : IWasmPolicyEngine
         // Previous data has been overwritten already, so there is nothing to go back to.
         if (dataPtr == nint.Zero)
         {
-            DataPtr = BasePtr;
-            EvalHeapPtr = BasePtr;
-            Abi.HeapPtrSet(BasePtr);
-
+            ClearData();
             throw new OpaEvaluationException("Failed to set data: value is not a valid JSON");
         }
 
@@ -164,7 +161,9 @@ internal abstract class WasmPolicyEngine<TAbi> : IWasmPolicyEngine
         Abi.HeapPtrSet(EvalHeapPtr);
     }
 
-    public virtual void Reset()
+    public virtual void Reset() => ClearData();
+
+    private void ClearData()
     {
         DataPtr = BasePtr;
         EvalHeapPtr = BasePtr;
