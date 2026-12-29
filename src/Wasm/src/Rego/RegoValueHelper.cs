@@ -133,7 +133,7 @@ internal static class RegoValueHelper
         if (ar.Count != 1)
             return false;
 
-        return ar[0] is JsonObject jo && jo.ContainsKey("__rego_set");
+        return ar[0] is JsonObject { Count: 1 } jo && jo["__rego_set"] is JsonArray;
     }
 
     public static string JsonFromRegoValue(string s) => ConvertOpaJson(
@@ -159,7 +159,7 @@ internal static class RegoValueHelper
 
         try
         {
-            Span<bool> writeSeparator = stackalloc bool[OpaJsonReader.MaxDepth];
+            Span<bool> writeSeparator = stackalloc bool[OpaJsonReader.MaxDepth + 1];
             var depth = 0;
 
             while (reader.Read())

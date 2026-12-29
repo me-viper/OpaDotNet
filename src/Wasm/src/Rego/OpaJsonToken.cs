@@ -3,15 +3,13 @@ using System.Diagnostics;
 namespace OpaDotNet.Wasm.Rego;
 
 [DebuggerDisplay("{DebuggerDisplay,nq}")]
-internal readonly ref struct OpaJsonToken(OpaJsonTokenType token, ReadOnlySpan<char> value, int offset = 0)
+internal readonly ref struct OpaJsonToken(OpaJsonTokenType token, ReadOnlySpan<char> value)
 {
-    public OpaJsonToken(OpaJsonTokenType token, int offset = 1) : this(token, ReadOnlySpan<char>.Empty, offset)
+    public OpaJsonToken(OpaJsonTokenType token) : this(token, ReadOnlySpan<char>.Empty)
     {
     }
 
     public ReadOnlySpan<char> Buf { get; } = value;
-
-    public Range Pos { get; } = Range.StartAt(value.Length + offset);
 
     public OpaJsonTokenType TokenType { get; } = token;
 

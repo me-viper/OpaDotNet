@@ -399,6 +399,25 @@ public class OpaJsonReaderTests
             AssertJsonReader.Token(OpaJsonTokenType.ArrayEnd)
             );
     }
+
+    [Theory]
+    [InlineData("nope")]
+    [InlineData("tru")]
+    [InlineData("]")]
+    [InlineData("}")]
+    [InlineData("[1]]")]
+    public void Malformed(string val)
+    {
+        Assert.Throws<InvalidOperationException>(() =>
+            {
+                var reader = new OpaJsonReader(val);
+
+                while (reader.Read())
+                {
+                }
+            }
+            );
+    }
 }
 
 internal static class AssertJsonReader

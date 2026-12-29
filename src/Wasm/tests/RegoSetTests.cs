@@ -96,6 +96,56 @@ public class RegoSetTests
         Assert.NotNull(JsonNode.Parse(result));
     }
 
+    // Only the exact [{"__rego_set":[...]}] shape is a set, anything else is data which happens to have the same key.
+    [Theory]
+    [InlineData("""[{"__rego_set":1}]""")]
+    [InlineData("""[[{"__rego_set":1}],[2]]""")]
+    [InlineData("""[{"__rego_set":{"x":[1]}}]""")]
+    [InlineData("""[{"__rego_set":[1],"b":2}]""")]
+    [InlineData("""[{"__rego_set":[],"b":2}]""")]
+    [InlineData("""[{"__rego_set":[1]},2]""")]
+    [InlineData("""[{"b":2,"__rego_set":[1]}]""")]
+    [InlineData("""{"__rego_set":[1]}""")]
+    public void NotSetMarker(string input)
+    {
+        Assert.Equal(input, RegoValueHelper.JsonToRegoValue(input));
+        Assert.Equal(input, RegoValueHelper.JsonFromRegoValue(input));
+        Assert.False(JsonNode.Parse(input).IsRegoSet());
+    }
+
+    [Theory]
+    [InlineData("""[{"__rego_set"}]""", """[[{"__rego_set":["__rego_set"]}]]""")]
+    [InlineData("""[{"__rego_set",[1]}]""", """[[{"__rego_set":["__rego_set",[1]]}]]""")]
+    public void SetContainsMarkerString(string input, string expected)
+        => Assert.Equal(expected, RegoValueHelper.JsonFromRegoValue(input));
+
+    [Theory]
+    [InlineData("""[ { "a" : 1 } , { "b" : "x" } ]""", """[{"a":1},{"b":"x"}]""")]
+    [InlineData("[\n  {\n    \"name\": 1\n  }\n]", """[{"name":1}]""")]
+    [InlineData("""{"name" : 1}""", """{"name":1}""")]
+    [InlineData(" 1 ", "1")]
+    [InlineData("[1]\r\n", "[1]")]
+    [InlineData("""[ { "__rego_set" : [ 1, [ 2 ] ] } ]""", "{1,[2]}")]
+    [InlineData("""[{"__rego_set": []}]""", "set()")]
+    [InlineData("""[ { "__rego_set" : [ ] } ]""", "set()")]
+    [InlineData("""[{"__rego_set":[[ { "__rego_set" : [ ] } ]]}]""", "{set()}")]
+    public void ToRegoValueWhitespace(string input, string expected)
+        => Assert.Equal(expected, RegoValueHelper.JsonToRegoValue(input));
+
+    [Fact]
+    public void MaxDepth()
+    {
+        var max = Nested(OpaJsonReader.MaxDepth);
+        Assert.Equal(max, RegoValueHelper.JsonToRegoValue(max));
+
+        var ex = Assert.Throws<InvalidOperationException>(() => RegoValueHelper.JsonToRegoValue(Nested(OpaJsonReader.MaxDepth + 1))
+            );
+
+        Assert.Contains("Maximum depth", ex.Message, StringComparison.Ordinal);
+
+        static string Nested(int depth) => new string('[', depth) + new string(']', depth);
+    }
+
     [Fact]
     public void SerializeSetOfAny()
     {
