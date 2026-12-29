@@ -5,6 +5,9 @@ using OpaDotNet.Extensions.AspNetCore.Telemetry;
 
 namespace OpaDotNet.Extensions.AspNetCore;
 
+/// <summary>
+/// Compiles policies defined in <see cref="OpaPolicyOptions"/>. Recompiles them when the configuration changes.
+/// </summary>
 [UsedImplicitly]
 public class ConfigurationPolicySource : OpaPolicySource
 {
@@ -14,6 +17,14 @@ public class ConfigurationPolicySource : OpaPolicySource
 
     private readonly IBundleCompiler _compiler;
 
+    /// <summary>
+    /// Creates new instance of <see cref="ConfigurationPolicySource"/>.
+    /// </summary>
+    /// <param name="compiler">Compiler which builds policy bundles.</param>
+    /// <param name="authOptions">OPA authorization options.</param>
+    /// <param name="policy">Policy definitions.</param>
+    /// <param name="evaluatorFactory">Factory which creates evaluators for the current policy bundle.</param>
+    /// <param name="loggerFactory">Logger factory.</param>
     public ConfigurationPolicySource(
         IBundleCompiler compiler,
         IOptionsMonitor<OpaAuthorizationOptions> authOptions,

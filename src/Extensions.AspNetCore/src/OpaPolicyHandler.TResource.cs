@@ -2,13 +2,28 @@ using OpaDotNet.Extensions.AspNetCore.Telemetry;
 
 namespace OpaDotNet.Extensions.AspNetCore;
 
+/// <summary>
+/// Evaluates OPA policies against a custom resource. Must be registered as <see cref="IAuthorizationHandler"/>.
+/// </summary>
+/// <typeparam name="TResource">Type of the resource passed to the policy as <c>input</c>.</typeparam>
 [PublicAPI]
 public class OpaPolicyHandler<TResource> : AuthorizationHandler<OpaPolicyRequirement, TResource>
 {
+    /// <summary>
+    /// Service which evaluates policies.
+    /// </summary>
     protected IOpaPolicyService Service { get; }
 
+    /// <summary>
+    /// Logger.
+    /// </summary>
     protected ILogger Logger { get; }
 
+    /// <summary>
+    /// Creates new instance of <see cref="OpaPolicyHandler{TResource}"/>.
+    /// </summary>
+    /// <param name="service">Service which evaluates policies.</param>
+    /// <param name="logger">Logger.</param>
     public OpaPolicyHandler(IOpaPolicyService service, ILogger<OpaPolicyHandler<TResource>> logger)
     {
         ArgumentNullException.ThrowIfNull(service);
@@ -18,6 +33,8 @@ public class OpaPolicyHandler<TResource> : AuthorizationHandler<OpaPolicyRequire
         Logger = logger;
     }
 
+    /// <inheritdoc />
+    /// <remarks>Evaluation errors are logged, and the requirement is not met.</remarks>
     protected override async Task HandleRequirementAsync(
         AuthorizationHandlerContext context,
         OpaPolicyRequirement requirement,

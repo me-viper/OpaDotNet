@@ -5,15 +5,33 @@ using OpaDotNet.Extensions.AspNetCore.Telemetry;
 
 namespace OpaDotNet.Extensions.AspNetCore;
 
+/// <summary>
+/// Evaluates OPA policies against the current HTTP request.
+/// </summary>
 [PublicAPI]
 public class OpaPolicyHandler : AuthorizationHandler<OpaPolicyRequirement>
 {
+    /// <summary>
+    /// Service which evaluates policies.
+    /// </summary>
     protected IOpaPolicyService Service { get; }
 
+    /// <summary>
+    /// Logger.
+    /// </summary>
     protected ILogger Logger { get; }
 
+    /// <summary>
+    /// OPA authorization options.
+    /// </summary>
     protected IOptions<OpaAuthorizationOptions> Options { get; }
 
+    /// <summary>
+    /// Creates new instance of <see cref="OpaPolicyHandler"/>.
+    /// </summary>
+    /// <param name="service">Service which evaluates policies.</param>
+    /// <param name="options">OPA authorization options.</param>
+    /// <param name="logger">Logger.</param>
     public OpaPolicyHandler(
         IOpaPolicyService service,
         IOptions<OpaAuthorizationOptions> options,
@@ -28,6 +46,12 @@ public class OpaPolicyHandler : AuthorizationHandler<OpaPolicyRequirement>
         Logger = logger;
     }
 
+    /// <summary>
+    /// Evaluates the policy and marks the requirement as succeeded if the policy allows the request.
+    /// </summary>
+    /// <param name="context">Authorization context.</param>
+    /// <param name="requirement">OPA policy requirement.</param>
+    /// <param name="resource">Policy input built from the HTTP request.</param>
     protected virtual async Task HandleRequirementAsync(
         AuthorizationHandlerContext context,
         OpaPolicyRequirement requirement,
@@ -50,6 +74,10 @@ public class OpaPolicyHandler : AuthorizationHandler<OpaPolicyRequirement>
         }
     }
 
+    /// <inheritdoc />
+    /// <remarks>
+    /// Does nothing if the resource is not an HTTP request. Evaluation errors are logged, and the requirement is not met.
+    /// </remarks>
     protected override async Task HandleRequirementAsync(
         AuthorizationHandlerContext context,
         OpaPolicyRequirement requirement)

@@ -20,6 +20,9 @@ public abstract class OpaPolicySource : IOpaPolicySource
 
     private readonly IOptionsMonitor<OpaAuthorizationOptions> _options;
 
+    /// <summary>
+    /// Logger.
+    /// </summary>
     protected ILogger Logger { get; }
 
     /// <summary>
@@ -38,6 +41,12 @@ public abstract class OpaPolicySource : IOpaPolicySource
     /// <inheritdoc />
     public IOpaEvaluator CreateEvaluator() => _factory.Create();
 
+    /// <summary>
+    /// Initializes the policy source.
+    /// </summary>
+    /// <param name="options">OPA authorization options.</param>
+    /// <param name="evaluatorFactory">Factory which creates evaluators for the current policy bundle.</param>
+    /// <param name="loggerFactory">Logger factory.</param>
     protected OpaPolicySource(
         IOptionsMonitor<OpaAuthorizationOptions> options,
         IMutableOpaEvaluatorFactory evaluatorFactory,
@@ -71,13 +80,19 @@ public abstract class OpaPolicySource : IOpaPolicySource
     /// When overriden produces compiled policy bundle stream.
     /// </summary>
     /// <param name="recompiling">
-    /// <c>true</c> if it's first time bundle is compiled; otherwise <c>false</c>
+    /// <c>false</c> if the bundle is compiled for the first time; otherwise <c>true</c>
     /// </param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>Compiled policy bundle stream.</returns>
     [PublicAPI]
     protected abstract Task<Stream?> CompileBundleFromSource(bool recompiling, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Compiles policy bundle and replaces the current one. If compilation fails, the current bundle stays in use.
+    /// </summary>
+    /// <param name="recompiling"><c>false</c> if the bundle is compiled for the first time; otherwise <c>true</c>. Subscribers of
+    /// <see cref="OnPolicyUpdated"/> are notified only if it's <c>true</c>.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
     protected internal async Task CompileBundle(bool recompiling, CancellationToken cancellationToken = default)
     {
         // Must stay outside of try block: if wait is cancelled there is nothing to release.

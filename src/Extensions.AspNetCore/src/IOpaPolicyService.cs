@@ -1,5 +1,8 @@
 namespace OpaDotNet.Extensions.AspNetCore;
 
+/// <summary>
+/// Evaluates policies loaded by <see cref="IOpaPolicySource"/>.
+/// </summary>
 [PublicAPI]
 public interface IOpaPolicyService
 {

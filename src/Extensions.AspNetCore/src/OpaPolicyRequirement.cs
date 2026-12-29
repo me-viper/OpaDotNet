@@ -5,6 +5,10 @@ namespace OpaDotNet.Extensions.AspNetCore;
 /// </summary>
 public record OpaPolicyRequirement : IAuthorizationRequirement
 {
+    /// <summary>
+    /// Creates new instance of <see cref="OpaPolicyRequirement"/>.
+    /// </summary>
+    /// <param name="entrypoint">OPA policy entrypoint, e.g. <c>az/allow</c>.</param>
     [PublicAPI]
     public OpaPolicyRequirement(string entrypoint)
     {
@@ -23,7 +27,7 @@ public record OpaPolicyRequirement : IAuthorizationRequirement
     /// </summary>
     /// <param name="policyName">OPA policy name in format Opa/[module]/?[entrypoint]</param>
     /// <param name="result">Parsed OPA policy requirement</param>
-    /// <returns><c>true</c> if <see cref="policyName"/> represents OPA policy, otherwise <c>false</c></returns>
+    /// <returns><c>true</c> if <paramref name="policyName"/> represents OPA policy, otherwise <c>false</c></returns>
     internal static bool TryParse(string policyName, [MaybeNullWhen(false)] out OpaPolicyRequirement result)
     {
         result = null;
@@ -53,6 +57,7 @@ public record OpaPolicyRequirement : IAuthorizationRequirement
         return true;
     }
 
+    /// <inheritdoc />
     [ExcludeFromCodeCoverage]
     public override string ToString()
     {

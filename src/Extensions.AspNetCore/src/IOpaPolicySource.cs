@@ -13,11 +13,12 @@ public interface IOpaPolicySource : IDisposable, IHostedService
     /// <summary>
     /// Creates policy evaluator instance.
     /// </summary>
+    /// <returns>Evaluator for the current policy.</returns>
     IOpaEvaluator CreateEvaluator();
 
     /// <summary>
     /// Propagates notifications that a policy recompilation has occurred.
     /// </summary>
-    /// <returns></returns>
+    /// <returns>Token which is signaled when the policy is recompiled.</returns>
     IChangeToken OnPolicyUpdated();
 }

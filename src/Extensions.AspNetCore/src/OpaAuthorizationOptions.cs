@@ -25,7 +25,8 @@ public class OpaAuthorizationOptions
     public HashSet<string> AuthenticationSchemes { get; set; } = [];
 
     /// <summary>
-    /// Directory containing policy bundle source code.
+    /// Directory containing policy bundle source code, or path to the bundle file if <see cref="CompiledBundlePolicySource"/>
+    /// is used.
     /// </summary>
     public string? PolicyBundlePath { get; set; }
 

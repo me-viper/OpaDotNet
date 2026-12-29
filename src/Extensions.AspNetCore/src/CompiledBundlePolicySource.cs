@@ -7,11 +7,22 @@ using OpaDotNet.Extensions.AspNetCore.Telemetry;
 
 namespace OpaDotNet.Extensions.AspNetCore;
 
+/// <summary>
+/// Loads already compiled policy bundle from <see cref="OpaAuthorizationOptions.PolicyBundlePath"/>. Reloads it on changes if
+/// <see cref="OpaAuthorizationOptions.MonitoringInterval"/> is set.
+/// </summary>
 [PublicAPI]
 public sealed class CompiledBundlePolicySource : PathPolicySource
 {
     private readonly PhysicalFileProvider? _fileProvider;
 
+    /// <summary>
+    /// Creates new instance of <see cref="CompiledBundlePolicySource"/>.
+    /// </summary>
+    /// <param name="options">OPA authorization options.</param>
+    /// <param name="evaluatorFactory">Factory which creates evaluators for the current policy bundle.</param>
+    /// <param name="loggerFactory">Logger factory.</param>
+    /// <exception cref="FileNotFoundException">Policy bundle file doesn't exist.</exception>
     public CompiledBundlePolicySource(
         IOptionsMonitor<OpaAuthorizationOptions> options,
         IMutableOpaEvaluatorFactory evaluatorFactory,
@@ -46,6 +57,7 @@ public sealed class CompiledBundlePolicySource : PathPolicySource
         }
     }
 
+    /// <inheritdoc />
     protected override void Dispose(bool disposing)
     {
         if (disposing)
@@ -54,6 +66,7 @@ public sealed class CompiledBundlePolicySource : PathPolicySource
         base.Dispose(disposing);
     }
 
+    /// <inheritdoc />
     protected override Task<Stream?> CompileBundleFromSource(bool recompiling, CancellationToken cancellationToken = default)
     {
         var stream = new FileStream(Options.PolicyBundlePath!, FileMode.Open, FileAccess.Read);

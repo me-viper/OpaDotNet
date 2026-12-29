@@ -8,6 +8,10 @@ using OpaDotNet.Extensions.AspNetCore.Telemetry;
 
 namespace OpaDotNet.Extensions.AspNetCore;
 
+/// <summary>
+/// Compiles policies from the <see cref="OpaAuthorizationOptions.PolicyBundlePath"/> directory. Recompiles them on changes if
+/// <see cref="OpaAuthorizationOptions.MonitoringInterval"/> is set.
+/// </summary>
 [PublicAPI]
 public sealed class FileSystemPolicySource : PathPolicySource
 {
@@ -15,6 +19,13 @@ public sealed class FileSystemPolicySource : PathPolicySource
 
     private readonly PhysicalFileProvider? _fileProvider;
 
+    /// <summary>
+    /// Creates new instance of <see cref="FileSystemPolicySource"/>.
+    /// </summary>
+    /// <param name="compiler">Compiler which builds policy bundles.</param>
+    /// <param name="options">OPA authorization options.</param>
+    /// <param name="evaluatorFactory">Factory which creates evaluators for the current policy bundle.</param>
+    /// <param name="loggerFactory">Logger factory.</param>
     public FileSystemPolicySource(
         IBundleCompiler compiler,
         IOptionsMonitor<OpaAuthorizationOptions> options,
@@ -55,6 +66,7 @@ public sealed class FileSystemPolicySource : PathPolicySource
         }
     }
 
+    /// <inheritdoc />
     protected override async Task<Stream?> CompileBundleFromSource(bool recompiling, CancellationToken cancellationToken = default)
     {
         if (!_compiler.CompilerOptions.ForceBundleWriter)
@@ -80,6 +92,7 @@ public sealed class FileSystemPolicySource : PathPolicySource
         return await _compiler.Compile(ms, p => p.IsBundle = true, cancellationToken).ConfigureAwait(false);
     }
 
+    /// <inheritdoc />
     protected override void Dispose(bool disposing)
     {
         if (disposing)

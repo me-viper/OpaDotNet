@@ -102,6 +102,7 @@
 * Fix concurrent policy compilations after a cancelled one
 * Fix evaluator creation failing during policy hot reload
 * Fix application failing to start if `AddAuthentication` is not called
+* Add XML documentation to the package
 
 ### OpaDotNet.Compilation.Abstractions v3.0.0
 
