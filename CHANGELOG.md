@@ -92,6 +92,7 @@
 * Fix running evaluations failing when `IOpaPolicyService` is disposed
 * Fix concurrent policy compilations after a cancelled one
 * Fix evaluator creation failing during policy hot reload
+* Fix application failing to start if `AddAuthentication` is not called
 
 ### OpaDotNet.Compilation.Abstractions v3.0.0
 

@@ -168,6 +168,7 @@ public static class ServiceCollectionExtensions
 
         services.AddOpaAuthorization(builder);
 
+        services.TryAddSingleton(TimeProvider.System);
         services.TryAddSingleton(NopCompiler.Instance);
         services.TryAddSingleton<IBundleCompiler, BundleCompiler>();
         services.TryAddTransient<IOpaImportsAbi, CoreImportsAbi>();

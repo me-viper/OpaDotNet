@@ -277,7 +277,6 @@ public partial class DocSamples
             }
             );
 
-        builder.Services.AddAuthentication();
         builder.WebHost.UseTestServer();
 
         await using var app = builder.Build();

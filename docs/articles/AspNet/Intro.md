@@ -75,8 +75,7 @@ evaluation fails: the error is logged and the request is denied.
 > [!IMPORTANT]
 > `AddOpaAuthorization` only wires up services — you still need `AddCompiler<T>()` and one policy source
 > (`AddFileSystemPolicySource()`, `AddConfigurationPolicySource(...)`, or `AddPolicySource<CompiledBundlePolicySource>()`)
-> or the evaluator has nothing to load. `AddAuthentication()` is required too, even if policies don't need the user:
-> without it the application fails to start with `Unable to resolve service for type 'System.TimeProvider'`.
+> or the evaluator has nothing to load.
 
 ## Requesting a decision
 
