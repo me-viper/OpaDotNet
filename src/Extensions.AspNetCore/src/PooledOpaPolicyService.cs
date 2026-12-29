@@ -11,6 +11,8 @@ namespace OpaDotNet.Extensions.AspNetCore;
 
 internal class PooledOpaPolicyService : IOpaPolicyService, IDisposable
 {
+    private static readonly TimeSpan WriteLockTimeout = TimeSpan.FromSeconds(60);
+
     private ObjectPool<IOpaEvaluator> _evaluatorPool;
 
     private readonly ILogger _logger;
@@ -21,9 +23,12 @@ internal class PooledOpaPolicyService : IOpaPolicyService, IDisposable
 
     private readonly IOpaPolicySource _factoryProvider;
 
+    // Locks are intentionally never disposed: evaluations can still hold or wait for them when the service is disposed.
     private readonly AsyncReaderWriterLock _syncLock = new();
 
     private readonly SemaphoreSlim? _concurrencyLock;
+
+    private volatile bool _disposed;
 
     public PooledOpaPolicyService(
         IOpaPolicySource factoryProvider,
@@ -53,13 +58,16 @@ internal class PooledOpaPolicyService : IOpaPolicyService, IDisposable
     {
         _logger.EvaluatorPoolResetting();
 
-        var gotLock = _syncLock.TryEnterWriteLock(TimeSpan.FromSeconds(60));
+        var gotLock = _syncLock.TryEnterWriteLock(WriteLockTimeout);
 
         if (!gotLock)
-            throw new TimeoutException("Failed to enter write lock within 60 seconds timeout");
+            throw new TimeoutException($"Failed to enter write lock within {WriteLockTimeout.TotalSeconds} seconds timeout");
 
         try
         {
+            if (_disposed)
+                return;
+
             var oldPool = _evaluatorPool;
             _evaluatorPool = _poolProvider.Create(new OpaEvaluatorPoolPolicy(() => _factoryProvider.CreateEvaluator()));
 
@@ -68,7 +76,6 @@ internal class PooledOpaPolicyService : IOpaPolicyService, IDisposable
                 _logger.EvaluatorPoolNotDisposable();
                 return;
             }
-
 
             _logger.EvaluatorPoolDisposing();
             pool.Dispose();
@@ -79,86 +86,102 @@ internal class PooledOpaPolicyService : IOpaPolicyService, IDisposable
         }
     }
 
-    private Task ConcurrencyLockWaitAsync(CancellationToken cancellationToken)
-        => _concurrencyLock?.WaitAsync(cancellationToken) ?? Task.CompletedTask;
-
-    public async ValueTask<bool> EvaluatePredicate<T>(T input, string entrypoint, CancellationToken cancellationToken)
+    private async ValueTask<TResult> EvaluateCoreAsync<TState, TResult>(
+        TState state,
+        Func<IOpaEvaluator, TState, TResult> evaluate,
+        CancellationToken cancellationToken)
     {
-        ArgumentException.ThrowIfNullOrEmpty(entrypoint);
-
-        await _syncLock.EnterReadLockAsync(cancellationToken).ConfigureAwait(false);
-        await ConcurrencyLockWaitAsync(cancellationToken).ConfigureAwait(false);
-
-        var pool = _evaluatorPool;
-        var evaluator = pool.Get();
+        // Wait for the free slot before entering read lock, so queued evaluations don't delay the pool reset.
+        if (_concurrencyLock != null)
+            await _concurrencyLock.WaitAsync(cancellationToken).ConfigureAwait(false);
 
         try
         {
-            var result = evaluator.EvaluatePredicate(input, entrypoint);
-            return result.Result;
+            await _syncLock.EnterReadLockAsync(cancellationToken).ConfigureAwait(false);
+
+            try
+            {
+                ObjectDisposedException.ThrowIf(_disposed, this);
+
+                var pool = _evaluatorPool;
+                var evaluator = pool.Get();
+
+                try
+                {
+                    return evaluate(evaluator, state);
+                }
+                finally
+                {
+                    pool.Return(evaluator);
+                }
+            }
+            finally
+            {
+                _syncLock.Release();
+            }
         }
         finally
         {
-            pool.Return(evaluator);
             _concurrencyLock?.Release();
-            _syncLock.Release();
         }
     }
 
-    public async ValueTask<TOutput> Evaluate<TInput, TOutput>(TInput input, string entrypoint, CancellationToken cancellationToken)
+    public ValueTask<bool> EvaluatePredicate<T>(T input, string entrypoint, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(entrypoint);
+
+        return EvaluateCoreAsync(
+            (input, entrypoint),
+            static (evaluator, state) => evaluator.EvaluatePredicate(state.input, state.entrypoint).Result,
+            cancellationToken
+            );
+    }
+
+    public ValueTask<TOutput> Evaluate<TInput, TOutput>(TInput input, string entrypoint, CancellationToken cancellationToken)
         where TOutput : notnull
     {
         ArgumentException.ThrowIfNullOrEmpty(entrypoint);
 
-        await _syncLock.EnterReadLockAsync(cancellationToken).ConfigureAwait(false);
-        await ConcurrencyLockWaitAsync(cancellationToken).ConfigureAwait(false);
-
-        var pool = _evaluatorPool;
-        var evaluator = pool.Get();
-
-        try
-        {
-            var result = evaluator.Evaluate<TInput, TOutput>(input, entrypoint);
-            return result.Result;
-        }
-        finally
-        {
-            pool.Return(evaluator);
-            _concurrencyLock?.Release();
-            _syncLock.Release();
-        }
+        return EvaluateCoreAsync(
+            (input, entrypoint),
+            static (evaluator, state) => evaluator.Evaluate<TInput, TOutput>(state.input, state.entrypoint).Result,
+            cancellationToken
+            );
     }
 
-    public async ValueTask<string> EvaluateRaw(ReadOnlyMemory<char> inputJson, string entrypoint, CancellationToken cancellationToken)
+    public ValueTask<string> EvaluateRaw(ReadOnlyMemory<char> inputJson, string entrypoint, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrEmpty(entrypoint);
 
-        await _syncLock.EnterReadLockAsync(cancellationToken).ConfigureAwait(false);
-        await ConcurrencyLockWaitAsync(cancellationToken).ConfigureAwait(false);
-
-        var pool = _evaluatorPool;
-        var evaluator = pool.Get();
-
-        try
-        {
-            return evaluator.EvaluateRaw(inputJson.Span, entrypoint);
-        }
-        finally
-        {
-            pool.Return(evaluator);
-            _concurrencyLock?.Release();
-            _syncLock.Release();
-        }
+        return EvaluateCoreAsync(
+            (inputJson, entrypoint),
+            static (evaluator, state) => evaluator.EvaluateRaw(state.inputJson.Span, state.entrypoint),
+            cancellationToken
+            );
     }
 
     public void Dispose()
     {
+        if (_disposed)
+            return;
+
         _recompilationMonitor.Dispose();
 
-        if (_evaluatorPool is IDisposable d)
-            d.Dispose();
+        // Let running evaluations finish. If some of them are stuck dispose the pool anyway:
+        // it only disposes idle evaluators, the rest are disposed when they are returned.
+        var gotLock = _syncLock.TryEnterWriteLock(WriteLockTimeout);
 
-        _concurrencyLock?.Dispose();
-        _syncLock.Dispose();
+        try
+        {
+            _disposed = true;
+
+            if (_evaluatorPool is IDisposable pool)
+                pool.Dispose();
+        }
+        finally
+        {
+            if (gotLock)
+                _syncLock.Release();
+        }
     }
 }

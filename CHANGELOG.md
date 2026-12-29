@@ -83,6 +83,13 @@
 * `AddCustomBuiltins<T>()` registers capabilities if `T` implements `ICapabilitiesProvider`
 * Support non-seekable streams returned by `ICapabilitiesProvider`
 * Log a warning if `CapabilitiesFilePath` is set and capabilities providers are ignored
+* **Breaking:** `OpaPolicyHandler` logs policy evaluation errors and denies the request instead of throwing, same as
+  `OpaPolicyHandler<TResource>`
+* Fix policy hot reload and evaluations hanging after a cancelled evaluation or a failure to create an evaluator
+* Fix queued evaluations delaying policy hot reload if `MaximumEvaluators` is set
+* Fix running evaluations failing when `IOpaPolicyService` is disposed
+* Fix concurrent policy compilations after a cancelled one
+* Fix evaluator creation failing during policy hot reload
 
 ### OpaDotNet.Compilation.Abstractions v3.0.0
 

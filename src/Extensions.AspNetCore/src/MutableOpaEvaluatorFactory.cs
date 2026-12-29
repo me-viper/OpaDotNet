@@ -4,6 +4,9 @@ namespace OpaDotNet.Extensions.AspNetCore;
 
 internal sealed class MutableOpaEvaluatorFactory : IMutableOpaEvaluatorFactory
 {
+    // Intentionally never disposed: evaluators can still be created concurrently when the factory is disposed.
+    private readonly ReaderWriterLockSlim _lock = new();
+
     private OpaBundleEvaluatorFactory? _inner;
 
     private OpaBundleEvaluatorFactory Inner
@@ -13,15 +16,50 @@ internal sealed class MutableOpaEvaluatorFactory : IMutableOpaEvaluatorFactory
 
     public void Dispose()
     {
-        _inner?.Dispose();
+        _lock.EnterWriteLock();
+
+        try
+        {
+            _inner?.Dispose();
+        }
+        finally
+        {
+            _lock.ExitWriteLock();
+        }
     }
 
     public void UpdatePolicy(Stream source, WasmPolicyEngineOptions options)
     {
-        var old = _inner;
-        _inner = new OpaBundleEvaluatorFactory(source, options);
-        old?.Dispose();
+        // Unpacking the bundle is slow, so don't block evaluator creation while doing it.
+        var updated = new OpaBundleEvaluatorFactory(source, options);
+
+        _lock.EnterWriteLock();
+
+        try
+        {
+            var old = _inner;
+            _inner = updated;
+
+            // Nobody is using old factory while we are holding the write lock.
+            old?.Dispose();
+        }
+        finally
+        {
+            _lock.ExitWriteLock();
+        }
     }
 
-    public IOpaEvaluator Create() => Inner.Create();
+    public IOpaEvaluator Create()
+    {
+        _lock.EnterReadLock();
+
+        try
+        {
+            return Inner.Create();
+        }
+        finally
+        {
+            _lock.ExitReadLock();
+        }
+    }
 }

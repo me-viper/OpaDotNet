@@ -80,9 +80,11 @@ public abstract class OpaPolicySource : IOpaPolicySource
 
     protected internal async Task CompileBundle(bool recompiling, CancellationToken cancellationToken = default)
     {
+        // Must stay outside of try block: if wait is cancelled there is nothing to release.
+        await _lock.WaitAsync(cancellationToken).ConfigureAwait(false);
+
         try
         {
-            await _lock.WaitAsync(cancellationToken).ConfigureAwait(false);
             Logger.BundleCompiling();
 
             var policyStream = await CompileBundleFromSource(recompiling, cancellationToken).ConfigureAwait(false);

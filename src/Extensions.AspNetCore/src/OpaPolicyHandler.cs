@@ -50,7 +50,7 @@ public class OpaPolicyHandler : AuthorizationHandler<OpaPolicyRequirement>
         }
     }
 
-    protected override Task HandleRequirementAsync(
+    protected override async Task HandleRequirementAsync(
         AuthorizationHandlerContext context,
         OpaPolicyRequirement requirement)
     {
@@ -65,7 +65,7 @@ public class OpaPolicyHandler : AuthorizationHandler<OpaPolicyRequirement>
             else
             {
                 if (context.Resource is not HttpRequest rq)
-                    return Task.CompletedTask;
+                    return;
 
                 request = rq;
             }
@@ -76,14 +76,12 @@ public class OpaPolicyHandler : AuthorizationHandler<OpaPolicyRequirement>
                 Options.Value.IncludeClaimsInHttpRequest ? context.User.Claims : null
                 );
 
-            return HandleRequirementAsync(context, requirement, input);
+            await HandleRequirementAsync(context, requirement, input).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
             Logger.PolicyFailed(ex);
             OpaEventSource.Log.PolicyFailed(requirement.Entrypoint);
         }
-
-        return Task.CompletedTask;
     }
 }
