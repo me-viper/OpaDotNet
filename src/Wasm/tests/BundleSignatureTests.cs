@@ -6,22 +6,13 @@ namespace OpaDotNet.Wasm.Tests;
 
 public class InMemorySignatureTests(ITestOutputHelper output) : BundleSignatureTests(output);
 
-public class FsSignatureTests(ITestOutputHelper output) : BundleSignatureTests(output)
+public sealed class FsSignatureTests(ITestOutputHelper output) : BundleSignatureTests(output), IDisposable
 {
-    public override string? CachePath
-    {
-        get
-        {
-            var di = new DirectoryInfo("fs-cache");
+    private readonly TempDirectory _cache = new();
 
-            if (di.Exists)
-                di.Delete(true);
+    public override string CachePath => _cache.Info.FullName;
 
-            di.Create();
-
-            return di.FullName;
-        }
-    }
+    public void Dispose() => _cache.Dispose();
 }
 
 public class BundleSignatureTests(ITestOutputHelper output) : OpaTestBase(output)

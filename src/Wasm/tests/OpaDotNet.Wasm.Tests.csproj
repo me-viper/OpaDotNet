@@ -37,4 +37,12 @@
     </Compile>
   </ItemGroup>
 
+  <!--
+    Wasmtime cache (see Common/WasmtimeSetup.cs) is keyed by the modification time of the running executable, so without
+    this each rebuild starts with an empty cache. The key also has the wasmtime revision, so upgrades are still safe.
+  -->
+  <Target Name="KeepWasmtimeCache" AfterTargets="CopyFilesToOutputDirectory">
+    <Touch Files="$(TargetDir)$(AssemblyName)$(_NativeExecutableExtension)" Time="2000-01-01T00:00:00Z" />
+  </Target>
+
 </Project>

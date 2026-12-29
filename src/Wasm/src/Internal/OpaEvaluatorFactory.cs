@@ -7,6 +7,23 @@ namespace OpaDotNet.Wasm.Internal;
 /// </summary>
 internal static class OpaEvaluatorFactory
 {
+    /// <summary>
+    /// Additional wasmtime configuration. Only for tests: must be set before the first evaluator is created.
+    /// </summary>
+    internal static Action<Config>? ConfigureEngine { get; set; }
+
+    private static Config CreateConfig(WasmPolicyEngineOptions options)
+    {
+        var cfg = new Config();
+
+        if (options.Timeout > TimeSpan.Zero)
+            cfg.WithEpochInterruption(true);
+
+        ConfigureEngine?.Invoke(cfg);
+
+        return cfg;
+    }
+
     internal static IOpaEvaluator Create(
         Stream policy,
         Stream? data,
@@ -18,11 +35,8 @@ internal static class OpaEvaluatorFactory
         OpaWasmEvaluator result;
 
 #pragma warning disable CA2000
-        var cfg = new Config();
+        var cfg = CreateConfig(options);
 #pragma warning restore CA2000
-
-        if (options.Timeout > TimeSpan.Zero)
-            cfg.WithEpochInterruption(true);
 
         Engine? engine = null;
         Linker? linker = null;
@@ -86,11 +100,8 @@ internal static class OpaEvaluatorFactory
         OpaWasmEvaluator result;
 
 #pragma warning disable CA2000
-        var cfg = new Config();
+        var cfg = CreateConfig(options);
 #pragma warning restore CA2000
-
-        if (options.Timeout > TimeSpan.Zero)
-            cfg.WithEpochInterruption(true);
 
         Engine? engine = null;
         Linker? linker = null;

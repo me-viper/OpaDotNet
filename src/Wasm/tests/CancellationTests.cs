@@ -26,12 +26,12 @@ public class CancellationTests : SdkTestBase
         };
     }
 
-    private static WasmPolicyEngineOptions EngineOptions(long timeout = 2)
+    private static WasmPolicyEngineOptions EngineOptions()
     {
         var opts = new WasmPolicyEngineOptions
         {
             StrictBuiltinErrors = true,
-            Timeout = TimeSpan.FromSeconds(timeout),
+            Timeout = TimeSpan.FromMilliseconds(500),
             SerializationOptions = new(JsonSerializerOptions.Default)
             {
                 PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
@@ -98,7 +98,7 @@ public class CancellationTests : SdkTestBase
 
         using var engine = await Build(src, Entrypoint, EngineOptions());
 
-        Assert.Throws<OpaBuiltinException>(() => engine.Evaluate<object, string>(new { t = 3 }, Entrypoint));
+        Assert.Throws<OpaBuiltinException>(() => engine.Evaluate<object, string>(new { t = 5000 }, Entrypoint));
     }
 
     [Fact]
@@ -111,9 +111,9 @@ public class CancellationTests : SdkTestBase
 
         using var engine = await Build(src, Entrypoint, EngineOptions());
 
-        Assert.Throws<OpaBuiltinException>(() => engine.Evaluate<object, string>(new { t = 3 }, Entrypoint));
+        Assert.Throws<OpaBuiltinException>(() => engine.Evaluate<object, string>(new { t = 5000 }, Entrypoint));
 
-        var result = engine.Evaluate<object, string>(new { t = 1 }, Entrypoint);
+        var result = engine.Evaluate<object, string>(new { t = 50 }, Entrypoint);
 
         Assert.NotNull(result);
         Assert.Equal("Ok!", result.Result);
@@ -157,7 +157,10 @@ public class CancellationTests : SdkTestBase
 [UsedImplicitly(ImplicitUseTargetFlags.WithMembers)]
 file class CancellableBuiltins(ILogger logger) : IOpaCustomBuiltins
 {
-    private const int DefaultDelay = 5;
+    // Must be much longer than the evaluation timeout.
+    private static readonly TimeSpan DefaultDelay = TimeSpan.FromSeconds(5);
+
+    private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(100);
 
     public void Reset() => logger.LogDebug("Reset");
 
@@ -167,13 +170,7 @@ file class CancellableBuiltins(ILogger logger) : IOpaCustomBuiltins
     [OpaCustomBuiltin("timeout.sync")]
     public static void SyncTimeout()
     {
-        var i = 0;
-
-        while (i < DefaultDelay)
-        {
-            Thread.Sleep(TimeSpan.FromSeconds(1));
-            i++;
-        }
+        Thread.Sleep(DefaultDelay);
 
         throw new OpaEvaluationException("You should not be here!");
     }
@@ -181,13 +178,10 @@ file class CancellableBuiltins(ILogger logger) : IOpaCustomBuiltins
     [OpaCustomBuiltin("timeout.sync2")]
     public static string SyncTimeout(IOpaCustomBuiltinsContext context)
     {
-        var i = 0;
-
-        while (i < DefaultDelay)
+        for (var elapsed = TimeSpan.Zero; elapsed < DefaultDelay; elapsed += PollInterval)
         {
             context.CancellationToken.ThrowIfCancellationRequested();
-            Thread.Sleep(TimeSpan.FromSeconds(1));
-            i++;
+            Thread.Sleep(PollInterval);
         }
 
         throw new OpaEvaluationException("You should not be here!");
@@ -196,14 +190,14 @@ file class CancellableBuiltins(ILogger logger) : IOpaCustomBuiltins
     [OpaCustomBuiltin("timeout.async")]
     public static async Task AsyncTimeout()
     {
-        await Task.Delay(TimeSpan.FromSeconds(DefaultDelay));
+        await Task.Delay(DefaultDelay);
         throw new OpaEvaluationException("You should not be here!");
     }
 
     [OpaCustomBuiltin("timeout.async2")]
-    public static async Task<string> AsyncTimeout(int timeout, IOpaCustomBuiltinsContext context)
+    public static async Task<string> AsyncTimeout(int delayMs, IOpaCustomBuiltinsContext context)
     {
-        await Task.Delay(TimeSpan.FromSeconds(timeout), context.CancellationToken);
+        await Task.Delay(TimeSpan.FromMilliseconds(delayMs), context.CancellationToken);
         return "Ok!";
     }
 

@@ -62,12 +62,8 @@ public class EvaluatorFactoryTests(ITestOutputHelper output) : OpaTestBase(outpu
     [Fact]
     public Task StreamFileBundle()
     {
-        var di = new DirectoryInfo("cache");
-
-        if (di.Exists)
-            di.Delete(true);
-
-        di.Create();
+        using var temp = new TempDirectory();
+        var di = temp.Info;
 
         var path = Path.Combine("TestData", "compile-bundle", "bundle.tar.gz");
 
@@ -107,12 +103,8 @@ public class EvaluatorFactoryTests(ITestOutputHelper output) : OpaTestBase(outpu
     [Fact]
     public Task StreamFileWasm()
     {
-        var di = new DirectoryInfo("cache");
-
-        if (di.Exists)
-            di.Delete(true);
-
-        di.Create();
+        using var temp = new TempDirectory();
+        var di = temp.Info;
 
         var policyPath = Path.Combine("TestData", "compile-bundle", "policy.wasm");
         var dataPath = Path.Combine("TestData", "compile-bundle", "data.json");
