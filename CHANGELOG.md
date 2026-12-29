@@ -115,6 +115,16 @@
 * Support OPA SDK v1.23.3
 * **Security:** Policies calling `json.is_valid` must be recompiled: modules compiled by OPA before v1.23.3 can corrupt
   their memory and return wrong results for later evaluations (GHSA-7f3v-xhx9-r8wj)
+* **Breaking:** Fix compilation from streams and source code ignoring `Ignore` and not checking syntax of policies against
+  the specified capabilities. Same as for paths, `rego_version` is written to the bundle manifest
+* **Breaking:** If the same built-in is defined in custom capabilities and in capabilities of `CapabilitiesVersion`, use
+  the custom one
+* Fix paths, entrypoints, revision, capabilities and error messages with non-ASCII characters on Windows
+* Fix compilation from non-seekable streams and streams which return data in parts
+* Throw `RegoCompilationException` instead of terminating the process if the OPA compiler panics
+* Run compilation on the thread pool and don't start it if `CancellationToken` is cancelled
+* Throw `RegoCompilationException` instead of `FileNotFoundException` if `CapabilitiesFilePath` doesn't exist
+* Support `CapabilitiesBytes` starting with UTF-8 BOM
 
 ## OpaDotNet 2026.2.2
 

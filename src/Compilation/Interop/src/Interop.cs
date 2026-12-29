@@ -12,19 +12,23 @@ internal static class Interop
 {
     private const string Lib = "Opa.Interop";
 
-    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Ansi)]
+    [StructLayout(LayoutKind.Sequential)]
     public struct OpaVersion
     {
+        [MarshalAs(UnmanagedType.LPUTF8Str)]
         public string LibVersion;
 
+        [MarshalAs(UnmanagedType.LPUTF8Str)]
         public string GoVersion;
 
+        [MarshalAs(UnmanagedType.LPUTF8Str)]
         public string? Commit;
 
+        [MarshalAs(UnmanagedType.LPUTF8Str)]
         public string Platform;
     }
 
-    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Ansi)]
+    [StructLayout(LayoutKind.Sequential)]
     private struct OpaBytesBuildParams
     {
         public nint Bytes;
@@ -34,21 +38,25 @@ internal static class Interop
         public OpaBuildParams Params;
     }
 
-    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Ansi)]
+    [StructLayout(LayoutKind.Sequential)]
     private struct OpaFsBuildParams
     {
+        [MarshalAs(UnmanagedType.LPUTF8Str)]
         public string Source;
 
         public OpaBuildParams Params;
     }
 
-    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Ansi)]
+    [StructLayout(LayoutKind.Sequential)]
     private struct OpaBuildParams
     {
+        [MarshalAs(UnmanagedType.LPUTF8Str)]
         public string Target;
 
+        [MarshalAs(UnmanagedType.LPUTF8Str)]
         public string? CapabilitiesJson;
 
+        [MarshalAs(UnmanagedType.LPUTF8Str)]
         public string? CapabilitiesVersion;
 
         public int BundleMode;
@@ -63,8 +71,10 @@ internal static class Interop
 
         public int PruneUnused;
 
+        [MarshalAs(UnmanagedType.LPUTF8Str)]
         public string? TempDir;
 
+        [MarshalAs(UnmanagedType.LPUTF8Str)]
         public string? Revision;
 
         public nint Ignore;
@@ -78,36 +88,61 @@ internal static class Interop
         public int DisablePrintStatements;
     }
 
-    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Ansi)]
+    [StructLayout(LayoutKind.Sequential)]
     private struct OpaBuildResult
     {
         public nint Result;
 
         public int ResultLen;
 
+        [MarshalAs(UnmanagedType.LPUTF8Str)]
         public string? Errors;
 
+        [MarshalAs(UnmanagedType.LPUTF8Str)]
         public string? Log;
     }
 
-    [DllImport(Lib, CharSet = CharSet.Ansi, CallingConvention = CallingConvention.Cdecl)]
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
     public static extern void OpaGetVersion([Out] out nint version);
 
-    [DllImport(Lib, CharSet = CharSet.Ansi, CallingConvention = CallingConvention.Cdecl)]
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
     public static extern void OpaFreeVersion([In] nint version);
 
-    [DllImport(Lib, CharSet = CharSet.Ansi, CallingConvention = CallingConvention.Cdecl)]
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
     private static extern int OpaBuildFromFs(
         [In] ref OpaFsBuildParams buildParams,
         [Out] out nint result);
 
-    [DllImport(Lib, CharSet = CharSet.Ansi, CallingConvention = CallingConvention.Cdecl)]
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
     private static extern int OpaBuildFromBytes(
         [In] ref OpaBytesBuildParams buildParams,
         [Out] out nint result);
 
     [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
     private static extern void OpaFree([In] nint buildResult);
+
+    private static string? ReadCapabilities(CompilationParameters options)
+    {
+        if (!string.IsNullOrWhiteSpace(options.CapabilitiesFilePath))
+        {
+            var capsFile = new FileInfo(options.CapabilitiesFilePath);
+
+            if (!capsFile.Exists)
+                throw new RegoCompilationException($"Capabilities file {capsFile.FullName} was not found");
+
+            return File.ReadAllText(capsFile.FullName);
+        }
+
+        if (options.CapabilitiesBytes.IsEmpty)
+            return null;
+
+        var caps = options.CapabilitiesBytes.Span;
+
+        if (caps.StartsWith(Encoding.UTF8.Preamble))
+            caps = caps[Encoding.UTF8.Preamble.Length..];
+
+        return Encoding.UTF8.GetString(caps);
+    }
 
     private static Stream Compile(
         Func<OpaBuildParams, (int, nint)> compile,
@@ -128,17 +163,10 @@ internal static class Interop
 
         try
         {
-            string? caps = null;
-
-            if (!string.IsNullOrWhiteSpace(options.CapabilitiesFilePath))
-                caps = File.ReadAllText(options.CapabilitiesFilePath);
-            else if (!options.CapabilitiesBytes.IsEmpty)
-                caps = Encoding.UTF8.GetString(options.CapabilitiesBytes.Span);
-
             var buildParams = new OpaBuildParams
             {
                 CapabilitiesVersion = options.CapabilitiesVersion,
-                CapabilitiesJson = caps,
+                CapabilitiesJson = ReadCapabilities(options),
                 BundleMode = forceBundle || options.IsBundle ? 1 : 0,
                 OptimizationLevel = 0,
                 Target = "wasm",
@@ -159,7 +187,7 @@ internal static class Interop
                 entrypointsList = new nint[ep.Length];
 
                 for (var i = 0; i < ep.Length; i++)
-                    entrypointsList[i] = Marshal.StringToCoTaskMemAnsi(ep[i]);
+                    entrypointsList[i] = Marshal.StringToCoTaskMemUTF8(ep[i]);
 
                 Marshal.Copy(entrypointsList, 0, pEntrypoints, ep.Length);
 
@@ -175,7 +203,7 @@ internal static class Interop
                 var i = 0;
 
                 foreach (var ign in options.Ignore)
-                    ignoreList[i++] = Marshal.StringToCoTaskMemAnsi(ign);
+                    ignoreList[i++] = Marshal.StringToCoTaskMemUTF8(ign);
 
                 Marshal.Copy(ignoreList, 0, pIgnore, options.Ignore.Count);
 
@@ -262,41 +290,26 @@ internal static class Interop
     }
 
     public static Stream Compile(
-        Stream source,
+        ReadOnlyMemory<byte> source,
         CompilationParameters options,
         bool forceBundle,
         ILogger? logger)
     {
-        ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(options);
 
-        static (int, nint) CompileFunc(Stream source, OpaBuildParams buildParams)
+        static unsafe (int, nint) CompileFunc(ReadOnlyMemory<byte> source, OpaBuildParams buildParams)
         {
-            var bytes = nint.Zero;
+            using var bytes = source.Pin();
 
-            try
+            var bytesBuildParams = new OpaBytesBuildParams
             {
-                var len = (int)source.Length;
-                bytes = Marshal.AllocCoTaskMem(len);
+                Bytes = (nint)bytes.Pointer,
+                BytesLen = source.Length,
+                Params = buildParams,
+            };
 
-                var buf = new byte[len];
-                var read = source.Read(buf);
-                Marshal.Copy(buf, 0, bytes, read);
-
-                var bytesBuildParams = new OpaBytesBuildParams
-                {
-                    Bytes = bytes,
-                    BytesLen = len,
-                    Params = buildParams,
-                };
-
-                var result = OpaBuildFromBytes(ref bytesBuildParams, out var bundle);
-                return (result, bundle);
-            }
-            finally
-            {
-                Marshal.FreeCoTaskMem(bytes);
-            }
+            var result = OpaBuildFromBytes(ref bytesBuildParams, out var bundle);
+            return (result, bundle);
         }
 
         return Compile(p => CompileFunc(source, p), options, forceBundle, logger);

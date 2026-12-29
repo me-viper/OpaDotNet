@@ -69,14 +69,8 @@ public class RegoInteropCompiler : IRegoCompiler
         if (path.StartsWith("./") || path.StartsWith(".\\"))
             path = path[2..];
 
-        var result = Interop.Compile(
-            NormalizePath(path),
-            parameters,
-            false,
-            _logger
-            );
-
-        return Task.FromResult(result);
+        // Native call is blocking and can't be interrupted once started.
+        return Task.Run(() => Interop.Compile(NormalizePath(path), parameters, false, _logger), cancellationToken);
     }
 
     /// <inheritdoc />
@@ -88,34 +82,24 @@ public class RegoInteropCompiler : IRegoCompiler
         ArgumentNullException.ThrowIfNull(stream);
         ArgumentNullException.ThrowIfNull(parameters);
 
-        Stream? bundle = null;
+        using var source = new MemoryStream();
+        await stream.CopyToAsync(source, cancellationToken).ConfigureAwait(false);
+        source.Seek(0, SeekOrigin.Begin);
 
-        try
+        using var bundle = new MemoryStream();
+
+        if (!parameters.IsBundle)
         {
-            if (!parameters.IsBundle)
-            {
-                bundle = new MemoryStream();
-                var bw = new BundleWriter(bundle);
+            var bw = new BundleWriter(bundle);
 
-                await using (bw.ConfigureAwait(false))
-                    bw.WriteEntry(stream, "policy.rego");
-
-                bundle.Seek(0, SeekOrigin.Begin);
-            }
-
-            var result = Interop.Compile(
-                bundle ?? stream,
-                parameters,
-                true,
-                _logger
-                );
-
-            return result;
+            await using (bw.ConfigureAwait(false))
+                bw.WriteEntry(source, "policy.rego");
         }
-        finally
-        {
-            if (bundle != null)
-                await bundle.DisposeAsync().ConfigureAwait(false);
-        }
+
+        var input = parameters.IsBundle ? source : bundle;
+        var bytes = input.GetBuffer().AsMemory(0, (int)input.Length);
+
+        // Native call is blocking and can't be interrupted once started.
+        return await Task.Run(() => Interop.Compile(bytes, parameters, true, _logger), cancellationToken).ConfigureAwait(false);
     }
 }

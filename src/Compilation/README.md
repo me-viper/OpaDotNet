@@ -1,4 +1,4 @@
-![Static Badge](https://img.shields.io/badge/OPA-_v0.67.0-blue)
+![Static Badge](https://img.shields.io/badge/OPA-_v1.23.3-blue)
 
 # Open Policy Agent (OPA) Compilation Tools
 

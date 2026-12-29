@@ -51,9 +51,11 @@ $targets | % {
         go build @ba
     }
 
+    $buildExitCode = $LASTEXITCODE
+
     Pop-Location
 
-    if (-not $?) {
+    if ($buildExitCode -ne 0) {
         throw "Compilation failed"
     }
 }

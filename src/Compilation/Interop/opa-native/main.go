@@ -62,6 +62,8 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"path"
+	"runtime/debug"
 	"strings"
 	"unsafe"
 )
@@ -89,7 +91,7 @@ type buildParams struct {
 	revision               string
 	fs                     fs.FS
 	ignore                 []string
-	bundle                 *bundle.Bundle
+	bundleBytes            []byte
 	regoVersion            ast.RegoVersion
 	followSymlinks         bool
 	disablePrintStatements bool
@@ -120,66 +122,41 @@ func OpaFreeVersion(ptr *C.struct_OpaVersion) {
 }
 
 //export OpaBuildFromBytes
-func OpaBuildFromBytes(byteParams *C.struct_OpaBytesBuildParams, buildResult **C.struct_OpaBuildResult) int {
-	var logger logging.Logger
-	loggerBuffer := bytes.NewBuffer(nil)
-
-	if byteParams.params.debug == 0 {
-		logger = logging.NewNoOpLogger()
-	} else {
-		sl := logging.New()
-		sl.SetLevel(logging.Debug)
-		sl.SetOutput(loggerBuffer)
-		logger = sl
-	}
-
-	*buildResult = (*C.struct_OpaBuildResult)(C.malloc(C.sizeof_struct_OpaBuildResult))
-	C.memset(unsafe.Pointer(*buildResult), 0, C.sizeof_struct_OpaBuildResult)
-	logger.Debug("Result pointer: %p", *buildResult)
-
-	buf := C.GoBytes(unsafe.Pointer(byteParams.bytes), byteParams.bytesLen)
-	reader := bytes.NewReader(buf)
-
-	ver := ast.RegoVersion(byteParams.params.regoVersion)
-
-	logger.Debug("Rego version: %v", ver)
-
-	b, err := bundle.
-		NewReader(reader).
-		WithProcessAnnotations(true).
-		WithRegoVersion(ver).
-		Read()
-
-	if err != nil {
-		opaMakeResult(*buildResult, nil, loggerBuffer, err)
-		return -3
-	}
-
-	logger.Debug("Done reading bundle")
-
-	bp := opaMakeBuildParams(byteParams.params)
-	bp.bundle = &b
-
-	logger.Debug("Compiler version: %s", version.Version)
-	//logger.Debug("Build params: %v", bp)
-
-	resultBytes, err := opaBuild(bp, loggerBuffer)
-
-	opaMakeResult(*buildResult, resultBytes, loggerBuffer, err)
-
-	if err != nil {
-		return -4
-	}
-
-	return 0
+func OpaBuildFromBytes(byteParams *C.struct_OpaBytesBuildParams, buildResult **C.struct_OpaBuildResult) C.int {
+	return opaRunBuild(byteParams.params, buildResult, func(bp *buildParams) {
+		bp.bundleBytes = C.GoBytes(unsafe.Pointer(byteParams.bytes), byteParams.bytesLen)
+	})
 }
 
 //export OpaBuildFromFs
-func OpaBuildFromFs(fsParams *C.struct_OpaFsBuildParams, buildResult **C.struct_OpaBuildResult) int {
-	var logger logging.Logger
+func OpaBuildFromFs(fsParams *C.struct_OpaFsBuildParams, buildResult **C.struct_OpaBuildResult) C.int {
+	return opaRunBuild(fsParams.params, buildResult, func(bp *buildParams) {
+		bp.source = C.GoString(fsParams.source)
+	})
+}
+
+func opaRunBuild(
+	params C.struct_OpaBuildParams,
+	buildResult **C.struct_OpaBuildResult,
+	setSource func(bp *buildParams)) (code C.int) {
+
+	*buildResult = (*C.struct_OpaBuildResult)(C.malloc(C.sizeof_struct_OpaBuildResult))
+	C.memset(unsafe.Pointer(*buildResult), 0, C.sizeof_struct_OpaBuildResult)
+
 	loggerBuffer := bytes.NewBuffer(nil)
 
-	if fsParams.params.debug == 0 {
+	// Panic which leaves exported function terminates the host process.
+	defer func() {
+		if r := recover(); r != nil {
+			fmt.Fprintf(loggerBuffer, "panic: %v\n%s", r, debug.Stack())
+			opaMakeResult(*buildResult, nil, loggerBuffer, fmt.Errorf("internal compiler error: %v", r))
+			code = -5
+		}
+	}()
+
+	var logger logging.Logger
+
+	if params.debug == 0 {
 		logger = logging.NewNoOpLogger()
 	} else {
 		sl := logging.New()
@@ -188,18 +165,13 @@ func OpaBuildFromFs(fsParams *C.struct_OpaFsBuildParams, buildResult **C.struct_
 		logger = sl
 	}
 
-	*buildResult = (*C.struct_OpaBuildResult)(C.malloc(C.sizeof_struct_OpaBuildResult))
-	C.memset(unsafe.Pointer(*buildResult), 0, C.sizeof_struct_OpaBuildResult)
-
-	bp := opaMakeBuildParams(fsParams.params)
-	bp.source = C.GoString(fsParams.source)
+	bp := opaMakeBuildParams(params)
+	setSource(bp)
 
 	logger.Debug("Compiler version: %s", version.Version)
-	//logger.Debug("Build params: %v", bp)
+	logger.Debug("Rego version: %v", bp.regoVersion)
 
 	resultBytes, err := opaBuild(bp, loggerBuffer)
-
-	logger.Debug("Result pointer: %p", *buildResult)
 
 	opaMakeResult(*buildResult, resultBytes, loggerBuffer, err)
 
@@ -335,6 +307,44 @@ func buildCommandLoaderFilter(bundleMode bool, ignore []string) func(string, os.
 	}
 }
 
+// opaReadBundle does the same as OPA compiler does for bundles it loads from paths.
+func opaReadBundle(params *buildParams, caps *ast.Capabilities, filter loader.Filter) (*bundle.Bundle, error) {
+	tarball := bundle.NewTarballLoaderWithBaseURL(bytes.NewReader(params.bundleBytes), "").WithFilter(filter)
+
+	b, err := bundle.NewCustomReader(tarball).
+		WithProcessAnnotations(true).
+		WithCapabilities(caps).
+		WithRegoVersion(params.regoVersion).
+		Read()
+
+	if err != nil {
+		return nil, err
+	}
+
+	for i := range b.Modules {
+		b.Modules[i].URL = path.Join("/", b.Modules[i].RelativePath)
+	}
+
+	for i := range b.WasmModules {
+		b.WasmModules[i].URL = b.WasmModules[i].Path
+	}
+
+	for i := range b.PlanModules {
+		b.PlanModules[i].URL = b.PlanModules[i].Path
+	}
+
+	result, err := bundle.MergeWithRegoVersion([]*bundle.Bundle{&b}, params.regoVersion, false)
+	if err != nil {
+		return nil, fmt.Errorf("bundle merge failed: %w", err)
+	}
+
+	for i := range result.Modules {
+		result.Modules[i].RelativePath = result.Modules[i].URL
+	}
+
+	return result, nil
+}
+
 func opaBuild(params *buildParams, loggerBuffer io.Writer) (*bytes.Buffer, error) {
 	buf := bytes.NewBuffer(nil)
 
@@ -365,9 +375,12 @@ func opaBuild(params *buildParams, loggerBuffer io.Writer) (*bytes.Buffer, error
 		} else if verCaps == nil {
 			caps = jsonCaps
 		} else {
-			caps = opaMergeCaps(jsonCaps, verCaps)
+			// If built-in is defined more than once OPA uses the last definition.
+			caps = opaMergeCaps(verCaps, jsonCaps)
 		}
 	}
+
+	filter := buildCommandLoaderFilter(params.bundleMode, params.ignore)
 
 	compiler := compile.New().
 		WithTarget(params.target).
@@ -379,12 +392,17 @@ func opaBuild(params *buildParams, loggerBuffer io.Writer) (*bytes.Buffer, error
 		WithPruneUnused(params.pruneUnused).
 		WithOptimizationLevel(params.optimizationLevel).
 		WithRegoAnnotationEntrypoints(true).
-		WithFilter(buildCommandLoaderFilter(params.bundleMode, params.ignore)).
+		WithFilter(filter).
 		WithRegoVersion(params.regoVersion).
 		WithFollowSymlinks(params.followSymlinks)
 
-	if params.bundle != nil {
-		compiler.WithBundle(params.bundle)
+	if params.bundleBytes != nil {
+		b, err := opaReadBundle(params, caps, filter)
+		if err != nil {
+			return nil, err
+		}
+
+		compiler.WithBundle(b)
 	}
 
 	if len(params.source) > 0 {

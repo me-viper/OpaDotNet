@@ -9,15 +9,16 @@ of [OPA SDK](https://pkg.go.dev/github.com/open-policy-agent/opa/sdk) for policy
 
 | Version | OPA SDK Version | Platforms         |
 |---------|-----------------|-------------------|
-| v1.0.X  | v0.67.0         | linux-x64 win-x64 |
+| v3.0.X  | v1.23.3         | linux-x64 win-x64 |
 
 ## Example
 
 ```csharp
+using OpaDotNet.Compilation.Abstractions;
 using OpaDotNet.Compilation.Interop;
 
 var compiler = new RegoInteropCompiler();
-var bundleStream = await compiler.CompileFileAsync("example.rego", new() { Entrypoints = new HashSet<string>(["example/hello"]) });
+var bundleStream = await compiler.CompileFileAsync("example.rego", new() { Entrypoints = ["example/hello"] });
 
 // Use compiled policy bundle.
 ...
