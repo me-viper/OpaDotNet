@@ -41,16 +41,16 @@
 * Fix evaluation failing if a built-in accepts or returns a string ending with a backslash
 * Fix evaluation failing or returning malformed values if data passed to or returned from a built-in has a `__rego_set`
   key but is not a set, is nested 64 levels deep or is serialized with `WriteIndented`
-* **Breaking:** Fix objects with non-string keys (e.g. `{1: "a"}`) being passed as sets to custom built-ins which use
-  `BuiltinArg.Raw`. Such keys are converted to strings, a call fails if an object has several keys with the same string
-  value (e.g. `{1: "a", "1": "b"}`)
+* **Breaking:** Remove `BuiltinArg.Raw`, `RegoValueFormat` and the `format` parameter of `BuiltinArg.As<T>` and
+  `BuiltinArg.AsOrNull<T>`. Custom built-ins always get sets as arrays and can't tell them apart, use
+  `BuiltinArg.RawJson` instead of `BuiltinArg.Raw`
 * **Breaking:** Fix `sprintf` and `object.subset` to support objects with non-string keys and not to treat arrays like
   `[{"__rego_set":[...]}]` as sets
 * **Breaking:** Fix `object.subset` to fail like OPA if arguments are not objects, arrays or sets
+* **Breaking:** Fix `time.format` to fail like OPA if the argument is a set
 * **Security:** Fix external data returned from built-ins (e.g. claims from `io.jwt.decode_verify` or `yaml.unmarshal`
   result) being converted to a set if it looks like `[{"__rego_set":[...]}]`
-* **Breaking:** `[{"__rego_set":[...]}]` returned from a custom built-in is an ordinary array and not a set, including the
-  value of `BuiltinArg.Raw`
+* **Breaking:** `[{"__rego_set":[...]}]` returned from a custom built-in is an ordinary array and not a set
 * **Breaking:** Fix `json.patch` to match OPA: support sets and objects with non-string keys in documents and patch
   values, paths specified as arrays and paths which go through sets
 * **Breaking:** Fix `net.cidr_contains_matches` to return non-string object keys unchanged and to fail if a CIDR is

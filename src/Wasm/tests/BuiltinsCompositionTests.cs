@@ -12,7 +12,11 @@ public class BuiltinsCompositionTests : OpaTestBase
     private readonly IOpaCustomBuiltins _ext1 = new Ext(NullLogger<Ext>.Instance);
 
     private static BuiltinArg MakeArg<T>(T val)
-        => new(_ => JsonSerializer.Serialize(val, JsonSerializerOptions.Default), JsonSerializerOptions.Default);
+    {
+        return new(Serialize, Serialize, JsonSerializerOptions.Default);
+
+        string Serialize() => JsonSerializer.Serialize(val, JsonSerializerOptions.Default);
+    }
 
     public BuiltinsCompositionTests(ITestOutputHelper output) : base(output)
     {

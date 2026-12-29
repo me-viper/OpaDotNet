@@ -23,7 +23,7 @@ internal sealed class ImportsCache
         .GetMethod(
             nameof(BuiltinArg.As),
             BindingFlags.Instance | BindingFlags.NonPublic,
-            [typeof(Type), typeof(RegoValueFormat)]
+            [typeof(Type)]
             )!;
 
     private static readonly MethodInfo TaskFromResultMethod = typeof(Task)
@@ -174,8 +174,7 @@ internal sealed class ImportsCache
                     var getValFromArg = Expression.Call(
                         Expression.ArrayAccess(argsParam, Expression.Constant(i)),
                         BuildArgAsMethod,
-                        Expression.Constant(pt),
-                        Expression.Constant(RegoValueFormat.Json)
+                        Expression.Constant(pt)
                         );
 
                     var setArg = Expression.Assign(argVar, Expression.Convert(getValFromArg, pt));

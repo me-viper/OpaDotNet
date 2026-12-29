@@ -15,38 +15,24 @@ public class BuiltinArg
 {
     private readonly JsonSerializerOptions _jsonOptions;
 
-    private readonly Lazy<JsonNode?> _raw;
-
     private readonly Lazy<JsonNode?> _rawJson;
 
     private readonly Lazy<RegoValue> _value;
 
-    // Rego text of the argument.
-    private readonly Lazy<string> _rawString;
-
     private readonly Lazy<string> _rawJsonString;
 
-    internal BuiltinArg(Func<RegoValueFormat, string> getArg, JsonSerializerOptions jsonOptions)
+    internal BuiltinArg(Func<string> readValue, Func<string> readJson, JsonSerializerOptions jsonOptions)
     {
-        ArgumentNullException.ThrowIfNull(getArg);
+        ArgumentNullException.ThrowIfNull(readValue);
+        ArgumentNullException.ThrowIfNull(readJson);
 
-        _rawString = new(() => getArg(RegoValueFormat.Value));
-        _rawJsonString = new(() => getArg(RegoValueFormat.Json));
+        _rawJsonString = new(readJson);
 
         _jsonOptions = jsonOptions;
 
-        _raw = new(() => JsonNode.Parse(RegoValueHelper.JsonFromRegoValue(_rawString.Value)));
         _rawJson = new(() => JsonNode.Parse(_rawJsonString.Value));
-        _value = new(() => RegoValue.Parse(_rawString.Value));
+        _value = new(() => RegoValue.Parse(readValue()));
     }
-
-    /// <summary>
-    /// JSON with REGO sets specific patches.
-    /// </summary>
-    /// <remarks>
-    /// Sets are represented as <c>[{"__rego_set":[...]}]</c>. It's not converted back to a set if returned from a built-in.
-    /// </remarks>
-    public JsonNode? Raw => _raw.Value;
 
     /// <summary>
     /// Raw JSON with REGO sets serialized as arrays.
@@ -60,11 +46,10 @@ public class BuiltinArg
     /// <summary>
     /// Converts built-in function argument in JSON format to the specified type.
     /// </summary>
-    /// <param name="format">Value type JSON.</param>
     /// <typeparam name="T">Target type.</typeparam>
-    public T As<T>(RegoValueFormat format = RegoValueFormat.Json) where T : notnull
+    public T As<T>() where T : notnull
     {
-        var result = AsOrNull<T>(null, format);
+        var result = AsOrNull<T>();
 
         if (result == null)
             throw new OpaEvaluationException("Argument is null");
@@ -72,9 +57,9 @@ public class BuiltinArg
         return result;
     }
 
-    internal T AsValue<T>(RegoValueFormat format = RegoValueFormat.Json) where T : unmanaged
+    internal T AsValue<T>() where T : unmanaged
     {
-        var val = format == RegoValueFormat.Value ? Raw : RawJson;
+        var val = RawJson;
 
         try
         {
@@ -113,9 +98,9 @@ public class BuiltinArg
 
     private static readonly ConcurrentDictionary<Type, MethodInfo> GetValueCache = new();
 
-    internal object? As(Type type, RegoValueFormat format = RegoValueFormat.Json)
+    internal object? As(Type type)
     {
-        var val = format == RegoValueFormat.Value ? Raw : RawJson;
+        var val = RawJson;
 
         if (val == null)
             return null;
@@ -132,21 +117,17 @@ public class BuiltinArg
         return val.Deserialize(type, _jsonOptions);
     }
 
-    internal int GetArgHashCode(RegoValueFormat format = RegoValueFormat.Json)
-        => (format == RegoValueFormat.Value ? _rawString.Value : _rawJsonString.Value).GetHashCode();
+    internal int GetArgHashCode()
+        => _rawJsonString.Value.GetHashCode();
 
     /// <summary>
     /// Converts built-in function argument in JSON format to the specified type.
     /// </summary>
     /// <param name="defaultValue">Value to return if built-in is null.</param>
-    /// <param name="format">
-    /// If <c>RegoValueFormat.Json</c> <see cref="RawJson"/> will be used as source for the conversion.
-    /// If <c>RegoValueFormat.Value</c> <see cref="Raw"/> will be used as source for the conversion.
-    /// </param>
     /// <typeparam name="T">Target type.</typeparam>
-    public T? AsOrNull<T>(Func<T>? defaultValue = null, RegoValueFormat format = RegoValueFormat.Json)
+    public T? AsOrNull<T>(Func<T>? defaultValue = null)
     {
-        var val = format == RegoValueFormat.Value ? Raw : RawJson;
+        var val = RawJson;
 
         return val switch
         {

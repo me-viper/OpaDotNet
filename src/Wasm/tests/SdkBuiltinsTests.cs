@@ -449,6 +449,24 @@ public class SdkBuiltinsTests(ITestOutputHelper output) : SdkTestBase(output)
         Assert.Equal(result.t1, result.t3);
     }
 
+    // Sets are arrays in JSON, but these built-ins don't accept sets. Input index hides the type from the compiler.
+    [Theory]
+    [InlineData("""time.date([{1709554547000000000, "UTC"}, 0][input.v])""")]
+    [InlineData("""time.clock([{1709554547000000000, "UTC"}, 0][input.v])""")]
+    [InlineData("""time.weekday([{1709554547000000000, "UTC"}, 0][input.v])""")]
+    [InlineData("""time.format([{1709554547000000000, "UTC"}, 0][input.v])""")]
+    [InlineData("""time.diff([{1709554547000000000, "UTC"}, 0][input.v], 1672575347000000000)""")]
+    [InlineData("""time.diff(1672575347000000000, [{1709554547000000000, "UTC"}, 0][input.v])""")]
+    [InlineData("""strings.split_n("a.b", ".", [{1}, 0][input.v])""")]
+    public async Task SetIsNotArrayAsync(string expression)
+    {
+        var ex = await Assert.ThrowsAsync<OpaBuiltinException>(() => EvaluateInputAsync(expression, "0"));
+        Assert.Contains("but got", ex.Message, StringComparison.Ordinal);
+
+        // The same call with a number is valid.
+        Assert.NotNull(await EvaluateInputAsync(expression, "1"));
+    }
+
     [Theory]
     [InlineData(
         """

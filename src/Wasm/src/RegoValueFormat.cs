@@ -1,9 +1,9 @@
 namespace OpaDotNet.Wasm;
 
 /// <summary>
-/// Value format.
+/// Format of the evaluation result, passed to <c>opa_eval</c>.
 /// </summary>
-public enum RegoValueFormat
+internal enum RegoValueFormat
 {
     /// <summary>
     /// JSON

@@ -44,36 +44,23 @@ otherwise `static` avoids an unnecessary allocation per resolved built-in.
 > Generic built-in methods and methods with more than four positional arguments (plus the optional trailing
 > parameter) are not supported.
 
-### Sets and RegoValueFormat
+### Sets and non-string keys
 
-JSON has no set type, so by default a Rego set is passed to a built-in as a plain array. Typed `[OpaCustomBuiltin]`
-parameters always get this JSON form. If you override `DefaultOpaImportsAbi.Func` instead and receive `BuiltinArg`,
-you can choose the format with
-[RegoValueFormat](xref:OpaDotNet.Wasm.RegoValueFormat) in `BuiltinArg.As<T>` and `BuiltinArg.AsOrNull<T>`:
+Arguments are passed to built-ins as JSON, both to `[OpaCustomBuiltin]` parameters and to `BuiltinArg`, and some Rego
+values don't have an exact JSON equivalent:
 
-- `RegoValueFormat.Json` (default) - sets are converted to arrays, so `{"a", "b"}` and `["a", "b"]` look the same.
-  `BuiltinArg.RawJson` holds this form.
-- `RegoValueFormat.Value` - sets are marked as `[{"__rego_set": ["a", "b"]}]`, so you can tell them apart from arrays.
-  `BuiltinArg.Raw` holds this form. The marker is only for reading arguments: if a built-in returns it, OPA gets an
-  ordinary array with an object, not a set.
-
-JSON object keys are always strings, so in both formats other Rego keys are converted to strings: `{1: "a"}` becomes
-`{"1": "a"}` and `{["a", 1]: "b"}` becomes `{"[\"a\",1]": "b"}`. This has some limitations in `RegoValueFormat.Value`:
-
-- Keys `1` and `"1"` can't be told apart.
-- If several keys of an object become the same string, e.g. `{1: "a", "1": "b"}`, the built-in call fails.
-- An array which looks like the marker, e.g. `[{"__rego_set": ["a"]}]`, can't be told apart from a set.
+- JSON has no set type, so sets are converted to arrays: `{"a", "b"}` and `["a", "b"]` look the same and a custom
+  built-in can't tell them apart. If the difference matters, check the type in the policy, e.g. with `is_set`, and pass
+  the result as another argument.
+- JSON object keys are always strings, so other keys are converted to strings: `{1: "a"}` becomes `{"1": "a"}` and
+  `{["a", 1]: "b"}` becomes `{"[\"a\",1]": "b"}`.
 
 Two more things to keep in mind, for policy results as well:
 
-- `RegoValueFormat.Json` and policy results don't fail if several keys become the same string: JSON has a duplicate key,
-  e.g. `{"1": "a", "1": "b"}`. OPA keeps only one of them.
+- If several keys become the same string, JSON has a duplicate key: `{1: "a", "1": "b"}` becomes `{"1": "a", "1": "b"}`.
+  OPA keeps only one of them.
 - Elements of a set used as a key are not sorted, so `{{"a", "b"}: 1}` can become `{"[\"b\",\"a\"]": 1}`. OPA sorts them.
   Don't rely on the exact text of such keys.
-
-[!code-csharp[](~/snippets/ValueFormat.cs#ValueFormatUsings)]
-
-[!code-csharp[](~/snippets/ValueFormat.cs#ValueFormatBuiltin)]
 
 ## Returning results
 

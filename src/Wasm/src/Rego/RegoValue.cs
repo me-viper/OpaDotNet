@@ -91,7 +91,7 @@ internal sealed class RegoValue : IEquatable<RegoValue>
     /// </summary>
     public static RegoValue Parse(ReadOnlySpan<char> text)
     {
-        var reader = new OpaJsonReader.OpaTokenEnumerator(text);
+        var reader = new OpaTokenEnumerator(text);
         MoveNext(ref reader);
         var result = Read(ref reader, 0);
 
@@ -101,17 +101,17 @@ internal sealed class RegoValue : IEquatable<RegoValue>
         return result;
     }
 
-    private static void MoveNext(ref OpaJsonReader.OpaTokenEnumerator reader)
+    private static void MoveNext(ref OpaTokenEnumerator reader)
     {
         if (!reader.MoveNext())
             throw new InvalidOperationException("Unexpected end of value");
     }
 
     // Reads the value which starts with the current token.
-    private static RegoValue Read(ref OpaJsonReader.OpaTokenEnumerator reader, int depth)
+    private static RegoValue Read(ref OpaTokenEnumerator reader, int depth)
     {
-        if (depth > OpaJsonReader.MaxDepth)
-            throw new InvalidOperationException($"Maximum depth {OpaJsonReader.MaxDepth} reached");
+        if (depth > OpaTokenEnumerator.MaxDepth)
+            throw new InvalidOperationException($"Maximum depth {OpaTokenEnumerator.MaxDepth} reached");
 
         var token = reader.Current;
 
@@ -146,7 +146,7 @@ internal sealed class RegoValue : IEquatable<RegoValue>
         }
     }
 
-    private static List<RegoValue> ReadAll(ref OpaJsonReader.OpaTokenEnumerator reader, OpaJsonTokenType end, int depth)
+    private static List<RegoValue> ReadAll(ref OpaTokenEnumerator reader, OpaJsonTokenType end, int depth)
     {
         var result = new List<RegoValue>();
         MoveNext(ref reader);
@@ -160,7 +160,7 @@ internal sealed class RegoValue : IEquatable<RegoValue>
         return result;
     }
 
-    private static RegoValue ReadObject(ref OpaJsonReader.OpaTokenEnumerator reader, int depth)
+    private static RegoValue ReadObject(ref OpaTokenEnumerator reader, int depth)
     {
         var result = ImmutableDictionary.CreateBuilder<RegoValue, RegoValue>();
         MoveNext(ref reader);
@@ -181,7 +181,7 @@ internal sealed class RegoValue : IEquatable<RegoValue>
         return new(result.ToImmutable());
     }
 
-    private static void MoveToNextItem(ref OpaJsonReader.OpaTokenEnumerator reader, OpaJsonTokenType end)
+    private static void MoveToNextItem(ref OpaTokenEnumerator reader, OpaJsonTokenType end)
     {
         MoveNext(ref reader);
 

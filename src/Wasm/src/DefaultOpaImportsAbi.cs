@@ -149,12 +149,12 @@ public partial class DefaultOpaImportsAbi : IOpaImportsAbi
             return context.FunctionName switch
             {
                 "trace" => Trace(arg1.As<string>()),
-                "time.date" => Date(arg1.Raw),
-                "time.clock" => Clock(arg1.Raw),
-                "time.weekday" => Weekday(arg1.Raw),
+                "time.date" => Date(TimeArg(arg1)),
+                "time.clock" => Clock(TimeArg(arg1)),
+                "time.weekday" => Weekday(TimeArg(arg1)),
                 "time.parse_rfc3339_ns" => ParseRfc3339Ns(arg1.As<string>()),
                 "time.parse_duration_ns" => GoDuration.ParseNs(arg1.As<string>()),
-                "time.format" => TimeFormat(arg1.RawJson),
+                "time.format" => TimeFormat(TimeArg(arg1)),
                 "uuid.rfc4122" => NewGuid(arg1.As<string>()),
                 "uuid.parse" => UuidParse(arg1.As<string>()),
                 "net.cidr_expand" => CidrExpand(arg1.As<string>()),
@@ -214,7 +214,7 @@ public partial class DefaultOpaImportsAbi : IOpaImportsAbi
                 "strings.any_prefix_match" => AnyPrefixMatch(arg1.RawJson, arg2.RawJson),
                 "strings.any_suffix_match" => AnySuffixMatch(arg1.RawJson, arg2.RawJson),
                 "strings.count" => StringCount(arg1.As<string>(), arg2.As<string>()),
-                "time.diff" => Diff(arg1.Raw, arg2.Raw),
+                "time.diff" => Diff(TimeArg(arg1), TimeArg(arg2)),
                 "time.parse_ns" => TimeParseNs(arg1.As<string>(), arg2.As<string>()),
                 "crypto.hmac.equal" => HmacEqual(arg1.As<string>(), arg2.As<string>()),
                 "crypto.hmac.md5" => HmacMd5(arg1.As<string>(), arg2.As<string>()),
@@ -269,7 +269,7 @@ public partial class DefaultOpaImportsAbi : IOpaImportsAbi
                 "io.jwt.encode_sign" => JwtEncodeSign(arg1.RawJson, arg2.RawJson, arg3.RawJson),
                 "io.jwt.encode_sign_raw" => JwtEncodeSignRaw(arg1.As<string>(), arg2.As<string>(), arg3.As<string>()),
                 "numbers.range_step" => NumbersRangeStep(arg1.As<int>(), arg2.As<int>(), arg3.As<int>()),
-                "strings.split_n" => SplitN(arg1.As<string>(), arg2.As<string>(), arg3.AsValue<int>(RegoValueFormat.Value)),
+                "strings.split_n" => SplitN(arg1.As<string>(), arg2.As<string>(), arg3.AsValue<int>()),
                 _ => throw new NotImplementedException(context.FunctionName),
             };
         }

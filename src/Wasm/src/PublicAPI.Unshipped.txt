@@ -1,4 +1,11 @@
 #nullable enable
+*REMOVED*OpaDotNet.Wasm.BuiltinArg.As<T>(OpaDotNet.Wasm.RegoValueFormat format = OpaDotNet.Wasm.RegoValueFormat.Json) -> T
+*REMOVED*OpaDotNet.Wasm.BuiltinArg.AsOrNull<T>(System.Func<T>? defaultValue = null, OpaDotNet.Wasm.RegoValueFormat format = OpaDotNet.Wasm.RegoValueFormat.Json) -> T?
+*REMOVED*OpaDotNet.Wasm.BuiltinArg.Raw.get -> System.Text.Json.Nodes.JsonNode?
+*REMOVED*OpaDotNet.Wasm.RegoValueFormat
+*REMOVED*OpaDotNet.Wasm.RegoValueFormat.Json = 0 -> OpaDotNet.Wasm.RegoValueFormat
+*REMOVED*OpaDotNet.Wasm.RegoValueFormat.Value = 1 -> OpaDotNet.Wasm.RegoValueFormat
+OpaDotNet.Wasm.BuiltinArg.As<T>() -> T
+OpaDotNet.Wasm.BuiltinArg.AsOrNull<T>(System.Func<T>? defaultValue = null) -> T?
 OpaDotNet.Wasm.SignatureValidationOptions.Scope.get -> string?
 OpaDotNet.Wasm.SignatureValidationOptions.Scope.init -> void
-

@@ -159,7 +159,7 @@ internal sealed class OpaWasmEvaluator : IOpaEvaluator
                 _store,
                 (int id, int ctx, int arg1) =>
                 {
-                    var a1 = new BuiltinArg(p => ValueOrJson(p, arg1), JsonOptions);
+                    var a1 = Arg(arg1);
                     var result = imports.Func(Context(id, ctx), a1);
                     return WriteValue(result).ToInt32();
                 }
@@ -173,8 +173,8 @@ internal sealed class OpaWasmEvaluator : IOpaEvaluator
                 _store,
                 (int id, int ctx, int arg1, int arg2) =>
                 {
-                    var a1 = new BuiltinArg(p => ValueOrJson(p, arg1), JsonOptions);
-                    var a2 = new BuiltinArg(p => ValueOrJson(p, arg2), JsonOptions);
+                    var a1 = Arg(arg1);
+                    var a2 = Arg(arg2);
                     var result = imports.Func(Context(id, ctx), a1, a2);
                     return WriteValue(result).ToInt32();
                 }
@@ -188,9 +188,9 @@ internal sealed class OpaWasmEvaluator : IOpaEvaluator
                 _store,
                 (int id, int ctx, int arg1, int arg2, int arg3) =>
                 {
-                    var a1 = new BuiltinArg(p => ValueOrJson(p, arg1), JsonOptions);
-                    var a2 = new BuiltinArg(p => ValueOrJson(p, arg2), JsonOptions);
-                    var a3 = new BuiltinArg(p => ValueOrJson(p, arg3), JsonOptions);
+                    var a1 = Arg(arg1);
+                    var a2 = Arg(arg2);
+                    var a3 = Arg(arg3);
                     var result = imports.Func(Context(id, ctx), a1, a2, a3);
                     return WriteValue(result).ToInt32();
                 }
@@ -204,20 +204,17 @@ internal sealed class OpaWasmEvaluator : IOpaEvaluator
                 _store,
                 (int id, int ctx, int arg1, int arg2, int arg3, int arg4) =>
                 {
-                    var a1 = new BuiltinArg(p => ValueOrJson(p, arg1), JsonOptions);
-                    var a2 = new BuiltinArg(p => ValueOrJson(p, arg2), JsonOptions);
-                    var a3 = new BuiltinArg(p => ValueOrJson(p, arg3), JsonOptions);
-                    var a4 = new BuiltinArg(p => ValueOrJson(p, arg4), JsonOptions);
+                    var a1 = Arg(arg1);
+                    var a2 = Arg(arg2);
+                    var a3 = Arg(arg3);
+                    var a4 = Arg(arg4);
                     var result = imports.Func(Context(id, ctx), a1, a2, a3, a4);
                     return WriteValue(result).ToInt32();
                 }
                 )
             );
 
-        string ValueOrJson(RegoValueFormat t, int arg)
-        {
-            return t == RegoValueFormat.Value ? ReadValueString(arg) : ReadJsonString(arg);
-        }
+        BuiltinArg Arg(int ptr) => new(() => ReadValueString(ptr), () => ReadJsonString(ptr), JsonOptions);
     }
 
     internal string DumpData()

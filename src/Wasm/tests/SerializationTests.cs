@@ -1,5 +1,3 @@
-using System.Text.Json.Nodes;
-
 using OpaDotNet.InternalTesting;
 using OpaDotNet.Wasm.Rego;
 using OpaDotNet.Wasm.Tests.Common;
@@ -108,12 +106,7 @@ public class SerializationTests : OpaTestBase, IAsyncLifetime
         public override object? Func(BuiltinContext context, BuiltinArg arg1)
         {
             if (string.Equals(context.FunctionName, "custom.setOrArray", StringComparison.Ordinal))
-            {
-                if (arg1.Raw is JsonArray and [JsonObject obj] && obj["__rego_set"] is JsonArray set)
-                    return new RegoSet<JsonNode?>(set);
-
-                return arg1.Raw;
-            }
+                return arg1.Value;
 
             return base.Func(context, arg1);
         }

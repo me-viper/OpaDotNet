@@ -21,7 +21,8 @@ Open `OpaDotNet.slnx` (not a `.sln`). Projects under `src/`:
     `[OpaCustomBuiltin("name")]`; `CompositeImportsHandler`/`ImportsCache` dispatch calls from wasm into them.
   - `GoCompat/` — shims to match Go's runtime semantics (time, big int JSON, X.509) since OPA itself is written in Go
     and policies can depend on Go-specific formatting/behavior.
-  - `Rego/` — `RegoSet`, `OpaJsonReader`: handling OPA's JSON dialect (e.g. sets are represented as objects on the wire).
+  - `Rego/` — `RegoValue`, `OpaTokenEnumerator`, `RegoSet`: parsing and writing Rego values as text, including sets and
+    object keys of any type, which JSON doesn't support.
   - `gen/` (`OpaDotNet.Wasm.Generators`) — an incremental source generator that parses OPA's own upstream YAML test
     suite (`Wasm/tests/SdkV1/v1/**/*.yaml`) and emits xUnit test cases (`SdkV1Tests.cs` consumes the generated code).
     This is how the project verifies ABI/builtin compatibility against OPA's reference test cases. `gen/ignore.yaml`

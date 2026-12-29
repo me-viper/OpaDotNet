@@ -13,6 +13,12 @@ public class RegoValueTests
     [InlineData("{ { .5 } }", "{{0.5}}")]
     [InlineData("""{{"a": -.5}: {1}}""", """{{"a":-0.5}:{1}}""")]
     [InlineData("""[{"__rego_set": [1]}]""", """[{"__rego_set":[1]}]""")]
+    [InlineData("[0.0, .0, .5e3, -.0]", "[0.0,0.0,0.5e3,-0.0]")]
+    [InlineData("[\n  {\n    \"name\" : 1\n  }\n]\r\n", """[{"name":1}]""")]
+    [InlineData("""{["a", {2}]:{"y":3}}""", """{["a",{2}]:{"y":3}}""")]
+    [InlineData("{null:set()}")]
+    [InlineData("""{"a\\":["b\\","c"]}""")]
+    [InlineData("""{"e\\"}""")]
     public void RoundTrip(string input, string? expected = null)
         => Assert.Equal((expected ?? input).Trim(), RegoValue.Parse(input).ToString());
 
@@ -54,6 +60,22 @@ public class RegoValueTests
     [InlineData("{1]")]
     [InlineData("""{"a":1,2}""")]
     [InlineData("1 2")]
+    [InlineData("nope")]
+    [InlineData("tru")]
+    [InlineData("]")]
+    [InlineData("}")]
+    [InlineData("[1]]")]
+    [InlineData("\"a")]
+    [InlineData(
+        """
+        "a\"
+        """
+        )]
+    [InlineData(
+        """
+        "a\\\"
+        """
+        )]
     public void Malformed(string input) => Assert.Throws<InvalidOperationException>(() => RegoValue.Parse(input));
 
     [Fact]

@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 
 using OpaDotNet.Wasm.GoCompat;
+using OpaDotNet.Wasm.Rego;
 
 namespace OpaDotNet.Wasm;
 
@@ -10,6 +11,15 @@ public partial class DefaultOpaImportsAbi
         "time.now_ns",
         () => Now().ToEpochNs()
         );
+
+    // Sets are arrays in JSON, but only a number or an array (e.g. [ns, tz]) is allowed.
+    private static JsonNode? TimeArg(BuiltinArg arg)
+    {
+        if (arg.RawJson is JsonArray && arg.Value.Kind == RegoValueKind.Set)
+            throw new OpaBuiltinException(OpaBuiltinException.Type, "Operand must be number or array but got set");
+
+        return arg.RawJson;
+    }
 
     private static int[] Date(JsonNode? nsArg)
     {
