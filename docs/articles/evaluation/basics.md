@@ -77,7 +77,11 @@ Policies with [ABI](../ABI.md) 1.3 or newer can change part of the data without 
 
 Changes apply only to this evaluator and are lost when `SetData*` or `Reset` is called.
 
-If the path is not valid or the value is not valid JSON, `OpaEvaluationException` is thrown and the data stays the same.
+If `UpdateDataPath` gets an invalid path or malformed JSON, it throws `OpaEvaluationException` and the data stays the same.
+
+> [!WARNING]
+> Never pass a path which goes through an array, string, number or other value which is not an object to `RemoveDataPath`.
+> OPA doesn't check it, so the call can corrupt the data or terminate the process.
 
 ## Evaluate policy with optional input
 

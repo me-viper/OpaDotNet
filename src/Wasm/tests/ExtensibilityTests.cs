@@ -236,18 +236,13 @@ public class ExtensibilityTests : IAsyncLifetime
     [InlineData("num", "a", "b")]
     [InlineData("obj", "a", "b", "c")]
     [InlineData]
-    public void InvalidPath(params string[] path)
+    public void UpdateDataInvalidPath(params string[] path)
     {
         using var engine = CreateV13(NestedData);
         var feature = GetUpdateFeature(engine);
 
-        Assert.Throws<OpaEvaluationException>(() => feature.RemoveDataPath(path));
-        AssertData(NestedData, engine);
-
         Assert.Throws<OpaEvaluationException>(() => feature.UpdateDataPath("{\"a\":[1]}", path));
         AssertData(NestedData, engine);
-
-        Assert.Throws<OpaEvaluationException>(() => feature.RemoveDataPath(path));
         AssertUsable(engine, feature);
     }
 
@@ -307,29 +302,13 @@ public class ExtensibilityTests : IAsyncLifetime
     }
 
     [Fact]
-    public void RemoveDataNonObjectRoot()
+    public void RemoveDataEmptyPath()
     {
-        using var engine = CreateV13("[1]");
-
-        Assert.Throws<OpaEvaluationException>(() => GetUpdateFeature(engine).RemoveDataPath(["a"]));
-        AssertData("[1]", engine);
-    }
-
-    [Fact]
-    public void RemoveDataManyKeys()
-    {
-        var keys = Enumerable.Range(0, 1000).Select(p => $"ключ \"{p}\"").ToArray();
-        var data = keys.ToDictionary(p => p, p => (object)new Dictionary<string, object> { [p] = 1, ["num"] = 1 });
-
-        using var engine = CreateV13(JsonSerializer.Serialize(data));
+        using var engine = CreateV13(NestedData);
         var feature = GetUpdateFeature(engine);
 
-        foreach (var key in keys)
-        {
-            Assert.Throws<OpaEvaluationException>(() => feature.RemoveDataPath([key, "num", "a"]));
-            feature.RemoveDataPath([key, key]);
-        }
+        Assert.Throws<OpaEvaluationException>(() => feature.RemoveDataPath([]));
 
-        AssertData(JsonSerializer.Serialize(keys.ToDictionary(p => p, _ => new { num = 1 })), engine);
+        AssertUsable(engine, feature);
     }
 }

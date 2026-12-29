@@ -74,8 +74,6 @@
 * **Breaking:** `net.cidr_contains_matches` rejects bare IP addresses in the first argument
 * Fix `net.cidr_merge` to treat IPv4-mapped IPv6 addresses as IPv4
 * Fix `trace` making the rule undefined
-* Fix `IUpdateDataFeature.RemoveDataPath` terminating the process or corrupting data if the path goes through a value which
-  is not an object. Now it throws `OpaEvaluationException`
 * Fix `IUpdateDataFeature.UpdateDataPath` corrupting data if the value is not a valid JSON. Now it throws
   `OpaEvaluationException`
 * Fix data updates failing after an unsuccessful `IUpdateDataFeature` call

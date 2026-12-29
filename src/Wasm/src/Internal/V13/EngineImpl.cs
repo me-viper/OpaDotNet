@@ -78,17 +78,11 @@ internal class EngineImpl<TAbi> : V12.EngineImpl<TAbi>, IUpdateDataFeature
         ArgumentNullException.ThrowIfNull(path);
         EnsureHasData();
 
-        var keys = path.ToArray();
-
-        // opa_value_remove_path doesn't check type of the parent and corrupts memory if it's not an object.
-        if (!DataReader.CanRemove(Memory, DataPtr, keys))
-            throw new OpaEvaluationException($"Failed to update data: {OpaResult.InvalidType}");
-
         Abi.HeapBlocksRestore();
 
         try
         {
-            var pathPtr = WriteJson(keys);
+            var pathPtr = WriteJson(path);
             var result = Abi.ValueRemovePath(DataPtr, pathPtr);
 
             Abi.ValueFree(pathPtr);
