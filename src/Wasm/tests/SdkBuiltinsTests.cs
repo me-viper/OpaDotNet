@@ -39,10 +39,17 @@ public class SdkBuiltinsTests(ITestOutputHelper output) : SdkTestBase(output)
         "{\"a\": 1, \"b\": \"b\", \"c\": true}"
         """
         )]
+    [InlineData("""sprintf("%v", [{1: 7}])""", "\"{1: 7}\"")]
     [InlineData(
-        """sprintf("%v", [{1: 7}])""",
+        """sprintf("%v", [{"1": "b", 1: "a", {2, 1}: {[]: null}}])""",
         """
-        "{\"1\": 7}"
+        "{1: \"a\", \"1\": \"b\", {1, 2}: {[]: null}}"
+        """
+        )]
+    [InlineData(
+        """sprintf("%v %v", [[{"__rego_set": [1]}], {100000000000000000000000000000002, 100000000000000000000000000000001}])""",
+        """
+        "[{\"__rego_set\": [1]}] {100000000000000000000000000000001, 100000000000000000000000000000002}"
         """
         )]
     [InlineData("""sprintf("%d", [10])""", "\"10\"")]
@@ -704,7 +711,13 @@ public class SdkBuiltinsTests(ITestOutputHelper output) : SdkTestBase(output)
     [InlineData("""object.subset({10, 15, 20, 25}, [15, 10])""", "false", true)]
     [InlineData("""object.subset({1: "a", 2: "b"}, {2: "b"})""", "true")]
     [InlineData("""object.subset({1: "a", 2: "b"}, {2: "a"})""", "false")]
-    [InlineData("""object.subset({1: "a", "1": "b"}, {1: "a"})""", "true", true)]
+    [InlineData("""object.subset({1: "a", "1": "b"}, {1: "a"})""", "true")]
+    [InlineData("""object.subset({1: "a"}, {"1": "a"})""", "false")]
+    [InlineData("""object.subset({"a": [1, 2]}, {"a": {1}})""", "false")]
+    [InlineData("""object.subset([[{"__rego_set": [1]}]], {[{"__rego_set": [1]}]})""", "true")]
+    [InlineData("""object.subset([{"__rego_set": [1, 2]}], [{"__rego_set": [1]}])""", "false")]
+    [InlineData("object.subset([1, 2], [])", "true")]
+    [InlineData("object.subset([1, 1], {1, 2})", "false")]
     public async Task ObjectSubset(string func, string expected, bool fails = false)
     {
         var result = await RunTestCase(func, expected, fails);

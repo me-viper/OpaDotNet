@@ -41,6 +41,13 @@ public class RegoValueTests
     }
 
     [Theory]
+    [InlineData("{3, -1, 0, 1e2, 0.5, -20, 1.5, 20}", "{-20, -1, 0, 0.5, 1.5, 3, 20, 1e2}")]
+    [InlineData("""{"a", {1}, {"x": 1}, [1], 1, true, null}""", """{null, true, 1, "a", [1], {"x": 1}, {1}}""")]
+    [InlineData("{1e400, 1e-400, -1e400}", "{-1e400, 1e-400, 1e400}")]
+    public void FormatSorted(string input, string expected)
+        => Assert.Equal(expected, RegoValueFormatter.Format(RegoValue.Parse(input)));
+
+    [Theory]
     [InlineData("")]
     [InlineData("[1")]
     [InlineData("[1 2]")]

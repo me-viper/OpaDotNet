@@ -1,47 +1,9 @@
-using System.Text.Json.Nodes;
-
 using OpaDotNet.Wasm.Internal;
 
 namespace OpaDotNet.Wasm.Rego;
 
 internal static class RegoValueHelper
 {
-    public static bool TryGetRegoSetArray(
-        this JsonArray ar,
-        [MaybeNullWhen(false)] out JsonArray set)
-    {
-        ArgumentNullException.ThrowIfNull(ar);
-
-        set = null;
-
-        if (!ar.IsRegoSet())
-            return false;
-
-        try
-        {
-            set = ar[0]!["__rego_set"]!.AsArray();
-        }
-        catch (InvalidOperationException)
-        {
-            return false;
-        }
-
-        return true;
-    }
-
-    public static bool IsRegoSet(this JsonNode? node) => node is JsonArray ar && ar.IsRegoSet();
-
-    public static bool IsRegoSet(this JsonArray? ar)
-    {
-        if (ar == null)
-            return false;
-
-        if (ar.Count != 1)
-            return false;
-
-        return ar[0] is JsonObject { Count: 1 } jo && jo["__rego_set"] is JsonArray;
-    }
-
     public static string JsonFromRegoValue(string s) => ConvertOpaJson(
         s,
         """[{"__rego_set":[]}]""",

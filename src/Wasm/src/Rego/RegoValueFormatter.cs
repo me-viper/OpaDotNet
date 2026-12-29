@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Text;
-using System.Text.Json.Nodes;
 
 namespace OpaDotNet.Wasm.Rego;
 
@@ -10,41 +9,41 @@ namespace OpaDotNet.Wasm.Rego;
 /// </summary>
 internal static class RegoValueFormatter
 {
-    public static string Format(JsonNode? value)
+    public static string Format(RegoValue value)
     {
         var result = new StringBuilder();
         Append(result, value);
         return result.ToString();
     }
 
-    private static void Append(StringBuilder result, JsonNode? value)
+    private static void Append(StringBuilder result, RegoValue value)
     {
-        switch (value)
+        switch (value.Kind)
         {
-            case null:
-                result.Append("null");
+            case RegoValueKind.String:
+                AppendQuoted(result, value.Text);
                 break;
 
-            case JsonArray array when array.TryGetRegoSetArray(out var set):
-                if (set.Count == 0)
-                    result.Append("set()");
-                else
-                    AppendAll(result, '{', set.Order(ValueComparer.Instance), '}');
-
+            case RegoValueKind.Set when value.Members.IsEmpty:
+                result.Append("set()");
                 break;
 
-            case JsonArray array:
-                AppendAll(result, '[', array, ']');
+            case RegoValueKind.Set:
+                AppendAll(result, '{', value.Members.Order(ValueComparer.Instance), '}');
                 break;
 
-            case JsonObject obj:
+            case RegoValueKind.Array:
+                AppendAll(result, '[', value.Items, ']');
+                break;
+
+            case RegoValueKind.Object:
                 result.Append('{');
                 var separator = string.Empty;
 
-                foreach (var (key, item) in SortProperties(obj))
+                foreach (var (key, item) in SortProperties(value))
                 {
                     result.Append(separator);
-                    AppendQuoted(result, key);
+                    Append(result, key);
                     result.Append(": ");
                     Append(result, item);
                     separator = ", ";
@@ -54,16 +53,12 @@ internal static class RegoValueFormatter
                 break;
 
             default:
-                if (value.GetValueKind() == JsonValueKind.String)
-                    AppendQuoted(result, value.GetValue<string>());
-                else
-                    result.Append(value.ToJsonString());
-
+                result.Append(value.Text);
                 break;
         }
     }
 
-    private static void AppendAll(StringBuilder result, char start, IEnumerable<JsonNode?> items, char end)
+    private static void AppendAll(StringBuilder result, char start, IEnumerable<RegoValue> items, char end)
     {
         result.Append(start);
         var separator = string.Empty;
@@ -123,86 +118,50 @@ internal static class RegoValueFormatter
         or UnicodeCategory.LineSeparator
         or UnicodeCategory.ParagraphSeparator);
 
-    private static IEnumerable<KeyValuePair<string, JsonNode?>> SortProperties(JsonObject obj)
-        => obj.OrderBy(p => p.Key, Comparer<string>.Create(CompareStrings));
-
-    // Go compares strings as UTF-8. The result is different from ordinal comparison for surrogate pairs.
-    private static int CompareStrings(string x, string y)
-        => Encoding.UTF8.GetBytes(x).AsSpan().SequenceCompareTo(Encoding.UTF8.GetBytes(y));
+    private static IEnumerable<KeyValuePair<RegoValue, RegoValue>> SortProperties(RegoValue obj)
+        => obj.Properties.OrderBy(p => p.Key, ValueComparer.Instance);
 
     /// <summary>
-    /// Port of https://pkg.go.dev/github.com/open-policy-agent/opa/v1/ast#Compare for JSON values.
+    /// Port of https://pkg.go.dev/github.com/open-policy-agent/opa/v1/ast#Compare.
     /// </summary>
-    private sealed class ValueComparer : IComparer<JsonNode?>
+    private sealed class ValueComparer : IComparer<RegoValue>
     {
         public static readonly ValueComparer Instance = new();
 
-        public int Compare(JsonNode? x, JsonNode? y)
+        public int Compare(RegoValue? x, RegoValue? y)
         {
-            var order = GetTypeOrder(x);
-            var result = order.CompareTo(GetTypeOrder(y));
+            ArgumentNullException.ThrowIfNull(x);
+            ArgumentNullException.ThrowIfNull(y);
 
-            if (result != 0 || x == null || y == null)
-                return result;
+            // Kinds are declared in the same order as in OPA.
+            if (x.Kind != y.Kind)
+                return x.Kind.CompareTo(y.Kind);
 
-            return order switch
+            return x.Kind switch
             {
-                1 => x.GetValue<bool>().CompareTo(y.GetValue<bool>()),
-                2 => CompareNumbers(x.ToJsonString(), y.ToJsonString()),
-                3 => CompareStrings(x.GetValue<string>(), y.GetValue<string>()),
-                4 => CompareAll(x.AsArray(), y.AsArray()),
-                5 => CompareObjects(x.AsObject(), y.AsObject()),
-                _ => CompareAll(GetSortedSet(x), GetSortedSet(y)),
+                RegoValueKind.Null => 0,
+                RegoValueKind.Boolean => bool.Parse(x.Text).CompareTo(bool.Parse(y.Text)),
+                RegoValueKind.Number => RegoValue.CompareNumbers(x, y),
+                RegoValueKind.String => CompareStrings(x.Text, y.Text),
+                RegoValueKind.Array => CompareAll(x.Items, y.Items),
+                RegoValueKind.Object => CompareAll(Flatten(x), Flatten(y)),
+                _ => CompareAll(x.Members.Order(this).ToArray(), y.Members.Order(this).ToArray()),
             };
         }
 
-        private static int GetTypeOrder(JsonNode? value) => value?.GetValueKind() switch
-        {
-            null or JsonValueKind.Null => 0,
-            JsonValueKind.True or JsonValueKind.False => 1,
-            JsonValueKind.Number => 2,
-            JsonValueKind.String => 3,
-            JsonValueKind.Array => value.IsRegoSet() ? 6 : 4,
-            _ => 5,
-        };
+        // Go compares strings as UTF-8. The result is different from ordinal comparison for surrogate pairs.
+        private static int CompareStrings(string x, string y)
+            => Encoding.UTF8.GetBytes(x).AsSpan().SequenceCompareTo(Encoding.UTF8.GetBytes(y));
 
-        private static JsonNode?[] GetSortedSet(JsonNode value)
-            => value.AsArray().TryGetRegoSetArray(out var set) ? set.Order(Instance).ToArray() : [];
+        // Objects are compared as a sequence of sorted keys, each followed by its value.
+        private static RegoValue[] Flatten(RegoValue obj)
+            => SortProperties(obj).SelectMany(p => new[] { p.Key, p.Value }).ToArray();
 
-        private static int CompareNumbers(string x, string y)
-        {
-            var culture = CultureInfo.InvariantCulture;
-
-            if (decimal.TryParse(x, NumberStyles.Float, culture, out var dx)
-                && decimal.TryParse(y, NumberStyles.Float, culture, out var dy))
-            {
-                return dx.CompareTo(dy);
-            }
-
-            return double.Parse(x, NumberStyles.Float, culture).CompareTo(double.Parse(y, NumberStyles.Float, culture));
-        }
-
-        private int CompareAll(IList<JsonNode?> x, IList<JsonNode?> y)
+        private int CompareAll(IReadOnlyList<RegoValue> x, IReadOnlyList<RegoValue> y)
         {
             for (var i = 0; i < Math.Min(x.Count, y.Count); i++)
             {
                 if (Compare(x[i], y[i]) is var result && result != 0)
-                    return result;
-            }
-
-            return x.Count.CompareTo(y.Count);
-        }
-
-        private int CompareObjects(JsonObject x, JsonObject y)
-        {
-            foreach (var (px, py) in SortProperties(x).Zip(SortProperties(y)))
-            {
-                var result = CompareStrings(px.Key, py.Key);
-
-                if (result == 0)
-                    result = Compare(px.Value, py.Value);
-
-                if (result != 0)
                     return result;
             }
 

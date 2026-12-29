@@ -584,107 +584,38 @@ public partial class DefaultOpaImportsAbi
         return result.ToArray();
     }
 
-    private static bool ObjectSubset(JsonNode? super, JsonNode? sub, bool throwIfIncompatible = true)
+    private static bool ObjectSubset(RegoValue super, RegoValue sub) => IsSubset(super, sub)
+        ?? throw new InvalidOperationException("Both arguments object.subset must be of the same type or array and set");
+
+    // Returns null if values can't be compared.
+    private static bool? IsSubset(RegoValue super, RegoValue sub) => (super.Kind, sub.Kind) switch
     {
-        if (super == null && sub == null)
-            return true;
+        (RegoValueKind.Object, RegoValueKind.Object) => IsObjectSubset(super.Properties, sub.Properties),
+        (RegoValueKind.Set, RegoValueKind.Set) => sub.Members.IsSubsetOf(super.Members),
+        (RegoValueKind.Array, RegoValueKind.Array) => IsArraySubset(super.Items, sub.Items),
+        (RegoValueKind.Array, RegoValueKind.Set) => sub.Members.IsSubsetOf(super.Items),
+        _ => null,
+    };
 
-        if (super == null || sub == null)
-            return false;
+    private static bool IsObjectSubset(
+        IReadOnlyDictionary<RegoValue, RegoValue> super,
+        IReadOnlyDictionary<RegoValue, RegoValue> sub)
+        => sub.All(p => super.TryGetValue(p.Key, out var value) && IsPropertySubset(value, p.Value));
 
-        if (super is JsonValue supVal && sub is JsonValue subVal)
-            return supVal.IsEquivalentTo(subVal);
+    // Unlike arguments, properties of different types are just not equal. It includes arrays and sets.
+    private static bool IsPropertySubset(RegoValue super, RegoValue sub)
+        => super.Equals(sub) || (super.Kind == sub.Kind && IsSubset(super, sub) == true);
 
-        if (super is JsonObject supObj && sub is JsonObject subObj)
-            return ObjectSubsetInner(supObj, subObj);
-
-        if (super is JsonArray supArr && sub is JsonArray subArr)
-        {
-            if (subArr.TryGetRegoSetArray(out var subSet))
-            {
-                if (supArr.TryGetRegoSetArray(out var supSet))
-                    return ObjectSubsetSet(supSet, subSet);
-
-                return ObjectSubsetSet(supArr, subSet);
-            }
-
-            if (!super.IsRegoSet())
-                return ObjectSubsetArray(supArr, subArr);
-        }
-
-        if (throwIfIncompatible)
-            throw new InvalidOperationException("Both arguments object.subset must be of the same type or array and set");
-
-        return false;
-    }
-
-    private static bool ObjectSubsetInner(JsonObject? super, JsonObject? sub)
+    // All elements must go one after another in the same order.
+    private static bool IsArraySubset(IReadOnlyList<RegoValue> super, IReadOnlyList<RegoValue> sub)
     {
-        if (super == null)
-            return false;
-
-        if (sub == null)
-            return true;
-
-        if (super.IsEquivalentTo(sub))
-            return true;
-
-        var result = false;
-
-        foreach (var k in sub)
+        for (var start = 0; start <= super.Count - sub.Count; start++)
         {
-            if (!super.TryGetPropertyValue(k.Key, out var supNode))
-                return false;
-
-            result = ObjectSubset(supNode, k.Value, false);
-
-            if (!result)
-                return false;
-        }
-
-        return result;
-    }
-
-    private static bool ObjectSubsetArray(JsonArray? super, JsonArray? sub)
-    {
-        if (super == null && sub == null)
-            return true;
-
-        if (super == null || sub == null)
-            return false;
-
-        if (sub.Count > super.Count)
-            return false;
-
-        var subCursor = 0;
-
-        for (var i = 0; i < super.Count; i++)
-        {
-            for (var j = i; j < super.Count; j++)
-            {
-                if (j + sub.Count - subCursor > super.Count)
-                    return false;
-
-                if (!super[j].IsEquivalentTo(sub[subCursor]))
-                {
-                    subCursor = 0;
-                    break;
-                }
-
-                subCursor++;
-
-                if (subCursor >= sub.Count)
-                    return true;
-            }
+            if (super.Skip(start).Take(sub.Count).SequenceEqual(sub))
+                return true;
         }
 
         return false;
-    }
-
-    private static bool ObjectSubsetSet(JsonArray super, JsonArray sub)
-    {
-        var hs = new HashSet<JsonNode?>(sub, JsonNodeEqualityComparer.Instance);
-        return hs.IsSubsetOf(super);
     }
 
     private static RegoSet<List<string>> GraphReachablePaths(JsonNode? graph, JsonNode? initial)

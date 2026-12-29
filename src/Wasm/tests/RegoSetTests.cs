@@ -87,7 +87,7 @@ public class RegoSetTests
         Assert.NotNull(JsonNode.Parse(result));
     }
 
-    // Only the exact [{"__rego_set":[...]}] shape marks a set, anything else is data which happens to have the same key.
+    // Data which happens to have the same key as the set marker.
     [Theory]
     [InlineData("""[{"__rego_set":1}]""")]
     [InlineData("""[[{"__rego_set":1}],[2]]""")]
@@ -100,7 +100,6 @@ public class RegoSetTests
     public void NotSetMarker(string input)
     {
         Assert.Equal(input, RegoValueHelper.JsonFromRegoValue(input));
-        Assert.False(JsonNode.Parse(input).IsRegoSet());
     }
 
     [Theory]

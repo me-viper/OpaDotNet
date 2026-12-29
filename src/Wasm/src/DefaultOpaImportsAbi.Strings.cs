@@ -60,29 +60,39 @@ public partial class DefaultOpaImportsAbi
         }
     }
 
-    private static string FormatString(JsonNode? node, JsonSerializerOptions options)
+    private static string FormatString(RegoValue? value)
     {
-        return node?.GetValueKind() switch
+        return value switch
         {
-            JsonValueKind.String => node.GetValue<string>(),
-            JsonValueKind.Number or JsonValueKind.True or JsonValueKind.False => node.ToJsonString(options),
-            _ => RegoValueFormatter.Format(node),
+            null => "null",
+            { Kind: RegoValueKind.String or RegoValueKind.Number or RegoValueKind.Boolean } => value.Text,
+            _ => RegoValueFormatter.Format(value),
         };
     }
 
     // Integers have no size limit in OPA.
-    private static BigInteger ReadInteger(JsonNode node)
-        => BigInteger.Parse(node.ToJsonString(), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture);
+    private static BigInteger ReadInteger(RegoValue value)
+        => BigInteger.Parse(ReadNumber(value), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture);
 
-    private static double? ReadFloat(JsonNode? node)
+    private static double? ReadFloat(RegoValue? value)
     {
-        var result = node?.GetValue<double>();
+        if (value == null)
+            return null;
 
-        if (result is { } value && !double.IsFinite(value))
-            throw new FormatException("Number is out of range");
+        var result = double.Parse(ReadNumber(value), NumberStyles.Float, CultureInfo.InvariantCulture);
 
-        return result;
+        return double.IsFinite(result) ? result : throw new FormatException("Number is out of range");
     }
+
+    private static string ReadNumber(RegoValue value)
+        => IsNumber(value) ? value.Text : throw new FormatException($"Expected number but got {value.Kind}");
+
+    private static bool? ReadBoolean(RegoValue? value) => value switch
+    {
+        null => null,
+        { Kind: RegoValueKind.Boolean } => bool.Parse(value.Text),
+        _ => throw new FormatException($"Expected boolean but got {value.Kind}"),
+    };
 
     // Negative numbers are formatted as a sign followed by the absolute value and not as two's complement.
     private static string FormatInteger(BigInteger value, int numberBase)
@@ -101,7 +111,7 @@ public partial class DefaultOpaImportsAbi
         return digits.ToString();
     }
 
-    private static (object?, char) FormatHex(JsonNode? node, char format)
+    private static (object?, char) FormatHex(RegoValue? node, char format)
     {
         if (node == null)
             return (null, format);
@@ -117,39 +127,38 @@ public partial class DefaultOpaImportsAbi
         return (format == 'X' ? result.ToUpperInvariant() : result, 's');
     }
 
-    private static IReadOnlyDictionary<char, Func<JsonNode?, JsonSerializerOptions, (object?, char)>> _formats =
-        new Dictionary<char, Func<JsonNode?, JsonSerializerOptions, (object?, char)>>
+    private static IReadOnlyDictionary<char, Func<RegoValue?, (object?, char)>> _formats =
+        new Dictionary<char, Func<RegoValue?, (object?, char)>>
         {
-            { 's', (p, o) => (FormatString(p, o), 's') },
-            { 'd', (p, _) => (p == null ? null : ReadInteger(p), 'd') },
-            { 'b', (p, _) => (p == null ? string.Empty : FormatInteger(ReadInteger(p), 2), 's') },
-            { 'o', (p, _) => (p == null ? string.Empty : FormatInteger(ReadInteger(p), 8), 's') },
-            { 'x', (p, _) => FormatHex(p, 'x') },
-            { 'X', (p, _) => FormatHex(p, 'X') },
-            { 't', (p, _) => (p?.GetValue<bool>(), 's') },
-            { 'e', (p, _) => (ReadFloat(p), 'e') },
-            { 'E', (p, _) => (ReadFloat(p), 'E') },
-            { 'f', (p, _) => (ReadFloat(p), 'f') },
-            { 'F', (p, _) => (ReadFloat(p), 'F') },
-            { 'g', (p, _) => (ReadFloat(p), 'g') },
-            { 'G', (p, _) => (ReadFloat(p), 'G') },
-            { 'v', (p, o) => (FormatString(p, o), 's') },
+            { 's', p => (FormatString(p), 's') },
+            { 'd', p => (p == null ? null : ReadInteger(p), 'd') },
+            { 'b', p => (p == null ? string.Empty : FormatInteger(ReadInteger(p), 2), 's') },
+            { 'o', p => (p == null ? string.Empty : FormatInteger(ReadInteger(p), 8), 's') },
+            { 'x', p => FormatHex(p, 'x') },
+            { 'X', p => FormatHex(p, 'X') },
+            { 't', p => (ReadBoolean(p), 's') },
+            { 'e', p => (ReadFloat(p), 'e') },
+            { 'E', p => (ReadFloat(p), 'E') },
+            { 'f', p => (ReadFloat(p), 'f') },
+            { 'F', p => (ReadFloat(p), 'F') },
+            { 'g', p => (ReadFloat(p), 'g') },
+            { 'G', p => (ReadFloat(p), 'G') },
+            { 'v', p => (FormatString(p), 's') },
         };
 
-    private static bool IsNumber(JsonNode? node) => node?.GetValueKind() == JsonValueKind.Number;
+    private static bool IsNumber(RegoValue? value) => value?.Kind == RegoValueKind.Number;
 
     private static string FormatValue(
-        JsonNode? node,
+        RegoValue? node,
         char verb,
-        Func<JsonNode?, JsonSerializerOptions, (object?, char)> formatter,
-        int precision,
-        JsonSerializerOptions options)
+        Func<RegoValue?, (object?, char)> formatter,
+        int precision)
     {
         // Everything except numbers is formatted as a string.
         if (verb is 'x' or 'X' && !IsNumber(node))
         {
             // Precision is the number of bytes.
-            var bytes = Encoding.UTF8.GetBytes(FormatString(node, options)).AsSpan();
+            var bytes = Encoding.UTF8.GetBytes(FormatString(node)).AsSpan();
 
             if (precision >= 0 && precision < bytes.Length)
                 bytes = bytes[..precision];
@@ -157,7 +166,7 @@ public partial class DefaultOpaImportsAbi
             return verb == 'x' ? Convert.ToHexStringLower(bytes) : Convert.ToHexString(bytes);
         }
 
-        var (value, fmt) = formatter(node, options);
+        var (value, fmt) = formatter(node);
 
         if (verb is 's' or 'v')
         {
@@ -203,10 +212,12 @@ public partial class DefaultOpaImportsAbi
         result.Append(text);
     }
 
-    private static string? Sprintf(string format, JsonNode? values, JsonSerializerOptions options)
+    private static string? Sprintf(string format, RegoValue values)
     {
-        if (values is not JsonArray ja)
+        if (values.Kind != RegoValueKind.Array)
             return null;
+
+        var items = values.Items;
 
         var result = new StringBuilder();
         var i = 0;
@@ -274,10 +285,11 @@ public partial class DefaultOpaImportsAbi
             if (!_formats.TryGetValue(format[i], out var val))
                 throw new FormatException($"Unknown format {format[i]}");
 
-            var text = FormatValue(ja[valueIndex], format[i], val, precision, options);
+            var value = items[valueIndex] is { Kind: not RegoValueKind.Null } item ? item : null;
+            var text = FormatValue(value, format[i], val, precision);
 
             // Precision of integers is the minimum number of digits, zeros are not used for padding in this case.
-            var isNumber = IsNumber(ja[valueIndex]);
+            var isNumber = IsNumber(value);
 
             if (precision >= 0 && isNumber && format[i] is ('d' or 'b' or 'o' or 'x' or 'X'))
                 padZeros = false;

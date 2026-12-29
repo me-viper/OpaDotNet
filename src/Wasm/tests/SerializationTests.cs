@@ -109,7 +109,7 @@ public class SerializationTests : OpaTestBase, IAsyncLifetime
         {
             if (string.Equals(context.FunctionName, "custom.setOrArray", StringComparison.Ordinal))
             {
-                if (arg1.Raw is JsonArray array && array.TryGetRegoSetArray(out var set))
+                if (arg1.Raw is JsonArray and [JsonObject obj] && obj["__rego_set"] is JsonArray set)
                     return new RegoSet<JsonNode?>(set);
 
                 return arg1.Raw;

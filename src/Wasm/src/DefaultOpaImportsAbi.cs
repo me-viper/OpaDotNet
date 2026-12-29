@@ -209,7 +209,7 @@ public partial class DefaultOpaImportsAbi : IOpaImportsAbi
             return context.FunctionName switch
             {
                 "indexof_n" => IndexOfN(arg1.As<string>(), arg2.As<string>()),
-                "sprintf" => Sprintf(arg1.As<string>(), arg2.Raw, context.JsonSerializerOptions),
+                "sprintf" => Sprintf(arg1.As<string>(), arg2.Value),
                 "rand.intn" => RandIntN(arg1.As<string>(), arg2.As<int>()),
                 "strings.any_prefix_match" => AnyPrefixMatch(arg1.RawJson, arg2.RawJson),
                 "strings.any_suffix_match" => AnySuffixMatch(arg1.RawJson, arg2.RawJson),
@@ -240,7 +240,7 @@ public partial class DefaultOpaImportsAbi : IOpaImportsAbi
                 "io.jwt.verify_rs384" => JwtVerifyCert(arg1.As<string>(), arg2.As<string>(), "RS384"),
                 "io.jwt.verify_rs512" => JwtVerifyCert(arg1.As<string>(), arg2.As<string>(), "RS512"),
                 "graph.reachable_paths" => GraphReachablePaths(arg1.RawJson, arg2.RawJson),
-                "object.subset" => ObjectSubset(arg1.Raw, arg2.Raw),
+                "object.subset" => ObjectSubset(arg1.Value, arg2.Value),
                 "semver.compare" => SemverCompare(arg1.As<string>(), arg2.As<string>()),
                 "json.patch" => RegoPatch.Apply(arg1.Value, arg2.Value),
                 "json.match_schema" => JsonMatchSchema(arg1.RawJson, arg2.RawJson, context.JsonSerializerOptions),

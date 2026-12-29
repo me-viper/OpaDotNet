@@ -6,6 +6,9 @@ using System.Text.Json.Serialization;
 
 namespace OpaDotNet.Wasm.Rego;
 
+/// <summary>
+/// Kinds of values, sorted the way OPA compares them.
+/// </summary>
 internal enum RegoValueKind
 {
     Null,
@@ -75,7 +78,7 @@ internal sealed class RegoValue : IEquatable<RegoValue>
     public ImmutableHashSet<RegoValue> Members { get; } = [];
 
     /// <summary>
-    /// Unescaped string or number literal.
+    /// Unescaped string or literal of a number, boolean or null.
     /// </summary>
     public string Text => _text;
 
@@ -213,7 +216,7 @@ internal sealed class RegoValue : IEquatable<RegoValue>
                 out exponent
                 ))
             {
-                return number;
+                throw new FormatException($"Exponent of {number} is out of range");
             }
 
             mantissa = mantissa[..exponentPos];
@@ -236,6 +239,37 @@ internal sealed class RegoValue : IEquatable<RegoValue>
         exponent += mantissa.Length - digits.Length;
 
         return string.Create(CultureInfo.InvariantCulture, $"{(isNegative ? "-" : string.Empty)}{digits}e{exponent}");
+    }
+
+    /// <summary>
+    /// Compares numbers of any size without losing precision.
+    /// </summary>
+    public static int CompareNumbers(RegoValue x, RegoValue y)
+    {
+        var (signX, digitsX, magnitudeX) = Split(x._comparableText);
+        var (signY, digitsY, magnitudeY) = Split(y._comparableText);
+
+        if (signX != signY || signX == 0)
+            return signX.CompareTo(signY);
+
+        // There are no leading or trailing zeros, so digits can be compared as text.
+        var result = magnitudeX != magnitudeY
+            ? magnitudeX.CompareTo(magnitudeY)
+            : string.CompareOrdinal(digitsX, digitsY);
+
+        return signX * result;
+
+        // Number is 0.{digits} * 10^magnitude.
+        static (int Sign, string Digits, long Magnitude) Split(string number)
+        {
+            if (number is "0")
+                return (0, string.Empty, 0);
+
+            var sign = number.StartsWith('-') ? -1 : 1;
+            var parts = number.TrimStart('-').Split('e');
+
+            return (sign, parts[0], parts[0].Length + long.Parse(parts[1], CultureInfo.InvariantCulture));
+        }
     }
 
     public bool Equals(RegoValue? other)
