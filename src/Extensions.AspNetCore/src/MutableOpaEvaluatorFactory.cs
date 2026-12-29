@@ -4,10 +4,12 @@ namespace OpaDotNet.Extensions.AspNetCore;
 
 internal sealed class MutableOpaEvaluatorFactory : IMutableOpaEvaluatorFactory
 {
-    // Intentionally never disposed: evaluators can still be created concurrently when the factory is disposed.
+    // Intentionally never disposed: disposing the lock throws if background recompilation is still using it.
     private readonly ReaderWriterLockSlim _lock = new();
 
     private OpaBundleEvaluatorFactory? _inner;
+
+    private bool _disposed;
 
     private OpaBundleEvaluatorFactory Inner
     {
@@ -20,6 +22,10 @@ internal sealed class MutableOpaEvaluatorFactory : IMutableOpaEvaluatorFactory
 
         try
         {
+            if (_disposed)
+                return;
+
+            _disposed = true;
             _inner?.Dispose();
         }
         finally
@@ -37,6 +43,12 @@ internal sealed class MutableOpaEvaluatorFactory : IMutableOpaEvaluatorFactory
 
         try
         {
+            if (_disposed)
+            {
+                updated.Dispose();
+                throw new ObjectDisposedException(nameof(MutableOpaEvaluatorFactory));
+            }
+
             var old = _inner;
             _inner = updated;
 
@@ -55,6 +67,7 @@ internal sealed class MutableOpaEvaluatorFactory : IMutableOpaEvaluatorFactory
 
         try
         {
+            ObjectDisposedException.ThrowIf(_disposed, this);
             return Inner.Create();
         }
         finally
