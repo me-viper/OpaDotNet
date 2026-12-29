@@ -2,7 +2,7 @@
 
 To evaluate policy modules they need to be compiled into WASM.
 
-You can compile them manually with `opa build -t wasm ...` [command](https://www.openpolicyagent.org/docs/latest/cli/#opa-build) or ask OpaDotNet do that for you.
+You can compile them manually with `opa build -t wasm ...` [command](https://www.openpolicyagent.org/docs/latest/cli/#build) or ask OpaDotNet do that for you.
 
 OpaDotNet provides two options for policy compilation:
 
