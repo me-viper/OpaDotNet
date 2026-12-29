@@ -14,7 +14,7 @@ a := 1
 # description: Numbers may not be higher than 5
 # custom:
 #  severity: MEDIUM
-deny[format(rego.metadata.rule())] {
+deny contains format(rego.metadata.rule()) if {
     input.number > 5
 }
 
@@ -23,7 +23,7 @@ deny[format(rego.metadata.rule())] {
 # description: Subject must have the 'admin' role
 # custom:
 #  severity: HIGH
-deny[format(rego.metadata.rule())] {
+deny contains format(rego.metadata.rule()) if {
     input.role != "admin"
 }
 

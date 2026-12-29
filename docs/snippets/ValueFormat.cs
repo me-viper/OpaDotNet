@@ -75,7 +75,7 @@ public partial class DocSamples
             policySource,
             new()
             {
-                CapabilitiesVersion = "v0.53.1",
+                CapabilitiesVersion = "v1.0.0",
                 CapabilitiesBytes = Encoding.UTF8.GetBytes(capabilities),
                 Entrypoints = ["example/set", "example/array"],
             },

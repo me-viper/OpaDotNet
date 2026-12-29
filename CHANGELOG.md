@@ -77,6 +77,8 @@
 ### OpaDotNet.Extensions.AspNetCore v4.0.1
 
 * **Breaking:** Remove net8.0 and net9.0 support
+* **Breaking:** `RegoCompilerOptions.RegoVersion` is `V1` by default, so policies are compiled as Rego v1. Set it to
+  `V0` to compile policies which use the old syntax or capabilities older than OPA v1.0.0
 * **Breaking:** If `CapabilitiesVersion` is not set, merge capabilities from `ICapabilitiesProvider` with capabilities of
   the OPA version used by the compiler instead of replacing all standard built-ins. Use `CapabilitiesFilePath` to
   restrict built-ins
@@ -94,6 +96,8 @@
 ### OpaDotNet.Compilation.Abstractions v3.0.0
 
 * **Breaking:** Remove net8.0 and net9.0 support
+* **Breaking:** `CompilationParameters.RegoVersion` is `V1` by default, so policies are compiled as Rego v1. Set it to
+  `V0` to compile policies which use the old syntax or capabilities older than OPA v1.0.0
 * **Breaking:** Remove obsolete `CompileBundle`, `CompileFile`, `CompileSource` and `CompileStream` extension methods. Use
   `CompileBundleAsync`, `CompileFileAsync` and `CompileSourceAsync` instead
 * **Breaking:** Remove obsolete `CompilationParameters.CapabilitiesStream`. Use `CapabilitiesBytes` instead
@@ -103,6 +107,7 @@
 ### OpaDotNet.Compilation.Cli v3.0.0
 
 * **Breaking:** Remove net8.0 and net9.0 support
+* **Breaking:** `CheckParameters.RegoVersion` is `V1` by default
 
 ### OpaDotNet.Compilation.Interop v3.0.0
 

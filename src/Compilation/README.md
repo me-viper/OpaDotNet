@@ -33,7 +33,7 @@ dotnet add package OpaDotNet.Compilation.Cli
 #### Usage
 
 > [!IMPORTANT]
-> You will need `opa` cli tool v0.67.0+ to be in your PATH or provide full path in `RegoCliCompilerOptions`.
+> You will need `opa` cli tool v1.0.0+ to be in your PATH or provide full path in `RegoCliCompilerOptions`.
 
 ```csharp
 using OpaDotNet.Compilation.Abstractions;

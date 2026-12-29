@@ -2,4 +2,4 @@ package test
 
 default allow = false
 
-allow { input == "open sesame" }
+allow if { input == "open sesame" }

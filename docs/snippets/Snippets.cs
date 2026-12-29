@@ -155,7 +155,7 @@ public partial class DocSamples
 
             default hello = false
 
-            hello {
+            hello if {
                 x := input.message
                 x == data.world
             }
@@ -270,7 +270,7 @@ public partial class DocSamples
 
             default hello = false
 
-            hello {
+            hello if {
                 x := input.message
                 x == data.world
             }
@@ -375,7 +375,7 @@ public partial class DocSamples
 
             default hello = false
 
-            hello {
+            hello if {
                 x := input.message
                 x == data.world
             }

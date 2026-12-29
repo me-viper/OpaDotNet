@@ -76,7 +76,11 @@ public record RegoCompilerOptions
     /// <summary>
     /// Sets OPA features and behaviors that will be enabled by default.
     /// </summary>
-    public RegoVersion RegoVersion { get; set; } = RegoVersion.V0;
+    /// <remarks>
+    /// Default is <see cref="Compilation.Abstractions.RegoVersion.V1"/>, which requires capabilities, if specified,
+    /// to be of OPA v1.0.0 or newer.
+    /// </remarks>
+    public RegoVersion RegoVersion { get; set; } = RegoVersion.V1;
 
     /// <summary>
     /// Follow symlinks in the input set of paths when building the bundle.

@@ -18,8 +18,12 @@ For example:
 Is equivalent to the following command:
 
 ```bash
-opa build -t wasm -b ./quickstart -e example/hello --capabilities v0.53.1
+opa build -t wasm -b ./quickstart -e example/hello --capabilities v1.0.0
 ```
+
+> [!NOTE]
+> Policies are compiled as Rego v1 by default, which requires capabilities of OPA v1.0.0 or newer. To use older ones set
+> `CompilationParameters.RegoVersion` to `RegoVersion.V0`.
 
 ## Custom capabilities file
 
@@ -34,6 +38,8 @@ Defines [capabilities](https://www.openpolicyagent.org/docs/latest/cli/#capabili
 > Capabilities file used on its own replaces the whole list of available built-ins, so it must declare every built-in
 > the policy uses, including operators like `=` (`eq`). To only add built-ins atop of standard ones use
 > [merged capabilities](#merged-capabilities).
+>
+> It must also list `rego_v1` in `features`, unless `CompilationParameters.RegoVersion` is set to `RegoVersion.V0`.
 
 Is equivalent to the following command:
 
@@ -47,7 +53,7 @@ If you want to add capabilities (for example, custom built-in functions) atop of
 
 [!code-csharp[](~/snippets/Capabilities.cs#CapabilitiesMerged)]
 
-In this case OpaDotNet will merge `v0.53.1` capabilities with capabilities defined in `capabilities.json` file.
+In this case OpaDotNet will merge `v1.0.0` capabilities with capabilities defined in `capabilities.json` file.
 
 > [!IMPORTANT]
 > Merged capabilities applicable only to policy bundles.

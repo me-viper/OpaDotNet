@@ -6,7 +6,7 @@ Basically, it's equivalent to executing [`opa build`](https://www.openpolicyagen
 
 ## Example
 
-**Important**. You will need `opa` cli tool v0.20.0+ to be in your PATH or provide full path
+**Important**. You will need `opa` cli tool v1.0.0+ to be in your PATH or provide full path
 in `RegoCliCompilerOptions`.
 
 ```csharp

@@ -157,8 +157,8 @@ public partial class DocSamples
 
         var compilationParameters = new CompilationParameters
         {
-            // Custom built-ins will be merged with capabilities v0.53.1.
-            CapabilitiesVersion = "v0.53.1",
+            // Custom built-ins will be merged with capabilities v1.0.0.
+            CapabilitiesVersion = "v1.0.0",
 
             // Provide built-ins capabilities for the compiler.
             CapabilitiesFilePath = Path.Combine("builtins", "capabilities.json"),
@@ -235,8 +235,8 @@ public partial class DocSamples
 
         var compilationParameters = new CompilationParameters
         {
-            // Custom built-ins will be merged with capabilities v0.53.1.
-            CapabilitiesVersion = "v0.53.1",
+            // Custom built-ins will be merged with capabilities v1.0.0.
+            CapabilitiesVersion = "v1.0.0",
 
             // Provide built-ins capabilities for the compiler.
             CapabilitiesFilePath = Path.Combine("builtins", "capabilities.json"),

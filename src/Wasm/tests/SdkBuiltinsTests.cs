@@ -281,7 +281,7 @@ public class SdkBuiltinsTests(ITestOutputHelper output) : SdkTestBase(output)
         var src = $$"""
             package sdk
 
-            t1 := o {
+            t1 := o if {
                 print({{args}})
                 o := true
             }

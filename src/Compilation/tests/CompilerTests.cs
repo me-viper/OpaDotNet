@@ -104,7 +104,13 @@ public abstract class CompilerTests<T>
         var compiler = CreateCompiler(LoggerFactory);
 
         path ??= Path.Combine("TestData", "src.bundle.tar.gz");
-        var policy = await compiler.CompileBundleAsync(path, new() { Entrypoints = eps }, TestContext.Current.CancellationToken);
+
+        // Policies in the bundle use V0 syntax.
+        var policy = await compiler.CompileBundleAsync(
+            path,
+            new() { Entrypoints = eps, RegoVersion = RegoVersion.V0 },
+            TestContext.Current.CancellationToken
+            );
 
         AssertBundle.IsValid(policy);
     }
@@ -806,6 +812,33 @@ public abstract class CompilerTests<T>
             p => AssertBundle.HasEntry(p, "/policy.wasm"),
             p => AssertBundle.AssertManifest(p, pp => string.Equals("rev1", pp.Revision))
             );
+    }
+
+    [Fact]
+    public async Task V0Compatibility()
+    {
+        var compiler = CreateCompiler(LoggerFactory);
+
+        var src = """
+            package test.v0
+
+            # METADATA
+            # entrypoint: true
+            allow { true }
+            """;
+
+        // V1 is the default and requires `if` before the rule body.
+        await Assert.ThrowsAsync<RegoCompilationException>(
+            () => compiler.CompileSourceAsync(src, new(), TestContext.Current.CancellationToken)
+            );
+
+        await using var policy = await compiler.CompileSourceAsync(
+            src,
+            new() { RegoVersion = RegoVersion.V0 },
+            TestContext.Current.CancellationToken
+            );
+
+        AssertBundle.IsValid(policy);
     }
 
     [Fact]

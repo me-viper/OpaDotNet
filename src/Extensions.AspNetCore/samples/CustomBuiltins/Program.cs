@@ -29,7 +29,7 @@ builder.Services.AddOpaAuthorization(cfg =>
         // Configure.
         cfg.AddConfiguration(p =>
             {
-                p.Compiler = new() { CapabilitiesVersion = "v0.53.0" };
+                p.Compiler = new() { CapabilitiesVersion = "v1.0.0" };
 
                 // Allow to pass all headers as policy query input.
                 p.AllowedHeaders.Add(".*");

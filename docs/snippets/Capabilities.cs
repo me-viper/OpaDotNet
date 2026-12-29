@@ -27,8 +27,8 @@ public partial class DocSamples
 
         var parameters = new CompilationParameters
         {
-            // Validate policies against built-ins available in OPA v0.53.1.
-            CapabilitiesVersion = "v0.53.1",
+            // Validate policies against built-ins available in OPA v1.0.0.
+            CapabilitiesVersion = "v1.0.0",
             Entrypoints = ["example/hello"],
         };
 
@@ -76,8 +76,8 @@ public partial class DocSamples
 
         var parameters = new CompilationParameters
         {
-            // Built-ins from OPA v0.53.1 capabilities...
-            CapabilitiesVersion = "v0.53.1",
+            // Built-ins from OPA v1.0.0 capabilities...
+            CapabilitiesVersion = "v1.0.0",
 
             // ...merged with built-ins defined in the capabilities file.
             CapabilitiesFilePath = Path.Combine("builtins", "capabilities.json"),

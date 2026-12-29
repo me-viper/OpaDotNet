@@ -2,6 +2,7 @@ using System.Text.Json;
 
 using Microsoft.Extensions.Logging;
 
+using OpaDotNet.Compilation.Abstractions;
 using OpaDotNet.Compilation.Cli;
 using OpaDotNet.InternalTesting;
 
@@ -181,6 +182,7 @@ public class CliCheckTests(ITestOutputHelper output)
             {
                 CapabilitiesFilePath = Path.Combine("TestData", "capabilities", "capabilities.json"),
                 CapabilitiesVersion = Utils.DefaultCapabilities,
+                RegoVersion = RegoVersion.V0,
             },
             TestContext.Current.CancellationToken
             );
@@ -206,6 +208,7 @@ public class CliCheckTests(ITestOutputHelper output)
             {
                 CapabilitiesFilePath = Path.Combine("TestData", "capabilities", "capabilities.json"),
                 CapabilitiesVersion = Utils.DefaultCapabilities,
+                RegoVersion = RegoVersion.V0,
             },
             TestContext.Current.CancellationToken
             );

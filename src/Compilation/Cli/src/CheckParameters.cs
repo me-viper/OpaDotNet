@@ -60,5 +60,9 @@ public record CheckParameters
     /// <b>V0</b> assumes <b>--v0-compatible</b> flag.
     /// <b>V0CompatV1</b> assumes <b>--v0-v1</b> flag.
     /// </summary>
-    public RegoVersion RegoVersion { get; init; } = RegoVersion.V0;
+    /// <remarks>
+    /// Default is <see cref="Compilation.Abstractions.RegoVersion.V1"/>, which requires capabilities, if specified,
+    /// to be of OPA v1.0.0 or newer.
+    /// </remarks>
+    public RegoVersion RegoVersion { get; init; } = RegoVersion.V1;
 }

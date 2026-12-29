@@ -1,5 +1,35 @@
 # Migration guide
 
+## Rego v1 by default
+
+Starting from `OpaDotNet.Compilation.*` v3.0 and `OpaDotNet.Extensions.AspNetCore` v4.0 policies are compiled as
+[Rego v1](https://www.openpolicyagent.org/docs/v0-upgrade), same as OPA does. `if` is required before rule bodies and
+`contains` in partial set rules:
+
+```diff
+-allow {
++allow if {
+     input.user == "admin"
+ }
+
+-deny[msg] {
++deny contains msg if {
+     msg := "denied"
+ }
+```
+
+`opa fmt --write --v0-v1 <path>` rewrites policies to the syntax supported by both versions.
+
+If `CapabilitiesVersion` is specified it must be `v1.0.0` or newer. Capabilities file used without `CapabilitiesVersion`
+must list `rego_v1` in `features`.
+
+To keep compiling policies as Rego v0 set `RegoVersion` explicitly:
+
+- `CompilationParameters.RegoVersion` if you use `IRegoCompiler`.
+- `CheckParameters.RegoVersion` if you check policies with `RegoCliCompiler`.
+- `RegoCompilerOptions.RegoVersion` (`Compiler:RegoVersion` in the configuration) if you use
+  `OpaDotNet.Extensions.AspNetCore`.
+
 ## Compilation packages from v2.x to 3.x
 
 Obsolete `IRegoCompiler` extension methods have been removed from `OpaDotNet.Compilation.Abstractions`. Use methods

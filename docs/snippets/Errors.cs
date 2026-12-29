@@ -82,11 +82,11 @@ public partial class DocSamples
         var policySource = """
             package example
 
-            allow {
+            allow if {
                 input.user == "admin"
             }
 
-            role := "admin" {
+            role := "admin" if {
                 input.user == "admin"
             }
             """;

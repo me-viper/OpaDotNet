@@ -328,5 +328,8 @@
       },
       "infix": "="
     }
+  ],
+  "features": [
+    "rego_v1"
   ]
 }

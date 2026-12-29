@@ -1,13 +1,13 @@
 package example
 
-x := rx {
+x := rx if {
     rx := 1 == data.nop
 }
 
-y := ry {
+y := ry if {
     ry := 1 == data.nop
 }
 
-z := rz {
+z := rz if {
     rz := 1 == data.nop
 }

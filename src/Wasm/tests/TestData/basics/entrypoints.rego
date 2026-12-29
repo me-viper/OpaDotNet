@@ -4,7 +4,7 @@ default hello = false
 
 # METADATA
 # entrypoint: true
-hello {
+hello if {
     x := input.message
     x == "world"
 }

@@ -1,13 +1,13 @@
 package example
 
-x := rx {
+x := rx if {
     rx := "hi"
 }
 
-y := ry {
+y := ry if {
     ry := 1
 }
 
-z := rz {
+z := rz if {
     rz := true
 }
