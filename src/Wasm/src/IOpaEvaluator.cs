@@ -45,12 +45,14 @@ public interface IOpaEvaluator : IDisposable
     /// Sets external data.
     /// </summary>
     /// <param name="dataJson">External data JSON as raw string.</param>
+    /// <exception cref="OpaEvaluationException">Data is not a valid JSON.</exception>
     void SetDataFromRawJson(ReadOnlySpan<char> dataJson);
 
     /// <summary>
     /// Sets external data.
     /// </summary>
     /// <param name="utf8Json">External data JSON as UTF-8 encoded stream.</param>
+    /// <exception cref="OpaEvaluationException">Data is not a valid JSON.</exception>
     void SetDataFromStream(Stream? utf8Json);
 
     /// <summary>

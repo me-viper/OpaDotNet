@@ -53,6 +53,9 @@ If policy does not use external data or policy bundle already contains `data.jso
 Each call replaces the whole external data document, including data loaded from the bundle's `data.json`. You can call
 them between evaluations to change the data.
 
+If the data is malformed JSON, `OpaEvaluationException` is thrown and the evaluator is left without external data. Set
+valid data before evaluating policies again.
+
 `IOpaEvaluator.Reset` returns the evaluator to its initial state with no external data, including no bundle data:
 
 [!code-csharp[](~/snippets/Evaluation.cs#EvaluationReset)]

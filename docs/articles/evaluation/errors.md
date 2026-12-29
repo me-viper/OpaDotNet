@@ -25,6 +25,7 @@ policy fails here rather than during evaluation.
 | Bundle can't be unpacked, or doesn't contain `policy.wasm` | `OpaRuntimeException`                                                      |
 | Bundle signature is missing (when required) or invalid     | `BundleSignatureValidationException`                                       |
 | File in the bundle doesn't match its signed hash           | `BundleChecksumValidationException`                                        |
+| `data.json` in the bundle is malformed                     | `OpaEvaluationException`, when an evaluator is created                     |
 | WASM module doesn't expose the OPA ABI                     | `ExportResolutionException`, `OpaRuntimeException`                         |
 | `CachePath` directory doesn't exist                        | `DirectoryNotFoundException`, wrapped in `OpaRuntimeException` for bundles |
 

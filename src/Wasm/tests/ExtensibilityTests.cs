@@ -1,5 +1,7 @@
+using System.Text;
 using System.Text.Json.Nodes;
 
+using OpaDotNet.Compilation.Abstractions;
 using OpaDotNet.InternalTesting;
 using OpaDotNet.Wasm.Features;
 using OpaDotNet.Wasm.Internal;
@@ -310,5 +312,94 @@ public class ExtensibilityTests : IAsyncLifetime
         Assert.Throws<OpaEvaluationException>(() => feature.RemoveDataPath([]));
 
         AssertUsable(engine, feature);
+    }
+
+    // Returns data one byte at a time.
+    private sealed class SlowStream(byte[] data) : MemoryStream(data)
+    {
+        public override int Read(Span<byte> buffer) => base.Read(buffer[..Math.Min(1, buffer.Length)]);
+
+        public override int Read(byte[] buffer, int offset, int count) => base.Read(buffer, offset, Math.Min(1, count));
+    }
+
+    public static TheoryData<string, string> MalformedData()
+    {
+        var result = new TheoryData<string, string>();
+
+        foreach (var policy in new[] { "simple-1.2.wasm", "simple-1.3.wasm" })
+        {
+            foreach (var json in new[] { "{oops", "{\"world\":", "[1", "text", " " })
+                result.Add(policy, json);
+        }
+
+        return result;
+    }
+
+    [Theory]
+    [MemberData(nameof(MalformedData))]
+    public void SetMalformedData(string policy, string json)
+    {
+        using var wasm = File.OpenRead(Path.Combine(BasePath, policy));
+        using var engine = (OpaWasmEvaluator)OpaWasmEvaluatorFactory.Create(wasm);
+        var input = new { message = "world" };
+
+        void SetStream()
+        {
+            using var ms = new MemoryStream(Encoding.UTF8.GetBytes(json));
+            engine.SetDataFromStream(ms);
+        }
+
+        Action[] setters =
+        [
+            () => engine.SetDataFromRawJson(json),
+            () => engine.SetDataFromBytes(Encoding.UTF8.GetBytes(json)),
+            SetStream,
+        ];
+
+        foreach (var setter in setters)
+        {
+            engine.SetDataFromRawJson(NestedData);
+            Assert.True(engine.EvaluatePredicate(input).Result);
+
+            Assert.Throws<OpaEvaluationException>(setter);
+            Assert.False(engine.EvaluatePredicate(input).Result);
+
+            // Repeated failure.
+            Assert.Throws<OpaEvaluationException>(setter);
+        }
+
+        engine.SetDataFromRawJson(NestedData);
+        Assert.True(engine.EvaluatePredicate(input).Result);
+
+        if (engine.TryGetFeature<IUpdateDataFeature>(out var feature))
+            AssertUsable(engine, feature);
+    }
+
+    [Fact]
+    public void SetDataFromSlowStream()
+    {
+        using var engine = CreateV13(null);
+        using var stream = new SlowStream(Encoding.UTF8.GetBytes(NestedData));
+
+        engine.SetDataFromStream(stream);
+
+        AssertData(NestedData, engine);
+    }
+
+    [Fact]
+    public void BundleWithMalformedData()
+    {
+        using var bundle = new MemoryStream();
+
+        using (var writer = new BundleWriter(bundle))
+        {
+            writer.WriteFile(Path.Combine(BasePath, "simple-1.3.wasm"), "policy.wasm");
+            writer.WriteEntry("{oops", "data.json");
+        }
+
+        bundle.Seek(0, SeekOrigin.Begin);
+
+        using var factory = new OpaBundleEvaluatorFactory(bundle);
+        Assert.Throws<OpaEvaluationException>(() => factory.Create());
     }
 }

@@ -102,8 +102,7 @@ internal abstract class WasmPolicyEngine<TAbi> : IWasmPolicyEngine
         if (dataJson.IsEmpty)
             return;
 
-        DataPtr = WriteJsonString(dataJson);
-        EvalHeapPtr = Abi.HeapPrtGet();
+        CompleteSetData(WriteJsonString(dataJson));
     }
 
     public virtual void SetDataFromBytes(ReadOnlySpan<byte> data)
@@ -115,10 +114,10 @@ internal abstract class WasmPolicyEngine<TAbi> : IWasmPolicyEngine
 
         var dataPtr = Abi.Malloc(data.Length);
         Memory.WriteBytes(dataPtr, data);
-        DataPtr = Abi.JsonParse(dataPtr, data.Length);
+        var result = Abi.JsonParse(dataPtr, data.Length);
         Abi.Free(dataPtr);
 
-        EvalHeapPtr = Abi.HeapPrtGet();
+        CompleteSetData(result);
     }
 
     public virtual void SetData(Stream? data)
@@ -131,10 +130,26 @@ internal abstract class WasmPolicyEngine<TAbi> : IWasmPolicyEngine
         var len = (int)data.Length;
 
         var dataPtr = Abi.Malloc(len);
-        var bytesRead = data.Read(Memory.GetSpan(dataPtr, len));
-        DataPtr = Abi.JsonParse(dataPtr, bytesRead);
+        var bytesRead = data.ReadAtLeast(Memory.GetSpan(dataPtr, len), len, false);
+        var result = Abi.JsonParse(dataPtr, bytesRead);
         Abi.Free(dataPtr);
 
+        CompleteSetData(result);
+    }
+
+    private void CompleteSetData(nint dataPtr)
+    {
+        // Previous data has been overwritten already, so there is nothing to go back to.
+        if (dataPtr == nint.Zero)
+        {
+            DataPtr = BasePtr;
+            EvalHeapPtr = BasePtr;
+            Abi.HeapPtrSet(BasePtr);
+
+            throw new OpaEvaluationException("Failed to set data: value is not a valid JSON");
+        }
+
+        DataPtr = dataPtr;
         EvalHeapPtr = Abi.HeapPrtGet();
     }
 

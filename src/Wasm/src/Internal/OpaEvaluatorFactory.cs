@@ -63,8 +63,16 @@ internal static class OpaEvaluatorFactory
             throw;
         }
 
-        if (data != null)
-            result.SetDataFromStream(data);
+        try
+        {
+            if (data != null)
+                result.SetDataFromStream(data);
+        }
+        catch (Exception)
+        {
+            result.Dispose();
+            throw;
+        }
 
         return result;
     }
@@ -123,8 +131,16 @@ internal static class OpaEvaluatorFactory
             throw;
         }
 
-        if (!data.IsEmpty)
-            result.SetDataFromBytes(data);
+        try
+        {
+            if (!data.IsEmpty)
+                result.SetDataFromBytes(data);
+        }
+        catch (Exception)
+        {
+            result.Dispose();
+            throw;
+        }
 
         return result;
     }
