@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -52,7 +53,7 @@ public interface IConnectionInput
 /// User claim available to the policy.
 /// </summary>
 /// <param name="Type">Claim type.</param>
-/// <param name="Value">Claim value. If it starts with <c>[</c>, it's passed to the policy as raw JSON instead of a string.</param>
+/// <param name="Value">Claim value. If it's a valid JSON array, it's passed to the policy as an array instead of a string.</param>
 [PublicAPI]
 [JsonConverter(typeof(ClaimPolicyInputJsonSerializer))]
 public record ClaimPolicyInput(string Type, string Value);
@@ -73,12 +74,35 @@ internal class ClaimPolicyInputJsonSerializer : JsonConverter<ClaimPolicyInput>
         writer.WriteString(typeProp, value.Type);
         writer.WritePropertyName(valProp);
 
-        if (value.Value.Length > 1 && value.Value[0] == '[')
-            writer.WriteRawValue(value.Value);
+        if (TryGetJsonArray(value.Value, out var array))
+            writer.WriteRawValue(array, true);
         else
             writer.WriteStringValue(value.Value);
 
         writer.WriteEndObject();
+    }
+
+    private static bool TryGetJsonArray(string value, [MaybeNullWhen(false)] out byte[] array)
+    {
+        array = null;
+
+        if (!value.StartsWith('['))
+            return false;
+
+        var bytes = Encoding.UTF8.GetBytes(value);
+
+        try
+        {
+            using var _ = JsonDocument.Parse(bytes);
+        }
+        catch (JsonException)
+        {
+            // Regular text which starts with a bracket, e.g. '[admin] John'.
+            return false;
+        }
+
+        array = bytes;
+        return true;
     }
 }
 

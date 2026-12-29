@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Security.Claims;
 using System.Security.Cryptography.X509Certificates;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
@@ -62,6 +63,42 @@ public class HttpRequestPolicyInputTests(ITestOutputHelper output) : IAsyncLifet
         var result = evaluator.EvaluatePredicate(input, "http_in/claim_value_array");
 
         Assert.True(result.Result);
+    }
+
+    [Theory]
+    [InlineData("[]")]
+    [InlineData("[1]")]
+    [InlineData("""["a", "b"]""")]
+    [InlineData("""[["a"], {"b": [1, null]}]""")]
+    public void ArrayClaimSerialization(string value)
+    {
+        var result = SerializeClaim(value);
+
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse(value), result), result?.ToJsonString());
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("[")]
+    [InlineData("[1,")]
+    [InlineData("[1,]")]
+    [InlineData("[1] x")]
+    [InlineData("[::1]")]
+    [InlineData("[admin] John")]
+    [InlineData("""{"a": 1}""")]
+    public void StringClaimSerialization(string value)
+    {
+        Assert.Equal(value, SerializeClaim(value)?.GetValue<string>());
+    }
+
+    private static JsonNode? SerializeClaim(string value)
+    {
+        var json = JsonSerializer.Serialize(new ClaimPolicyInput("role", value));
+        var result = JsonNode.Parse(json)!;
+
+        Assert.Equal("role", result["Type"]?.GetValue<string>());
+
+        return result["Value"];
     }
 
     [Fact]

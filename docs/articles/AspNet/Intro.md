@@ -148,7 +148,9 @@ For attribute-based and `HttpContext`-based authorization, the input document is
 - `connection` (remote/local IP and port, client certificate PEM)
 - `headers` — only headers whose name matches one of `OpaAuthorizationOptions.AllowedHeaders` (a set of regex
   patterns); by default no headers are forwarded, so you must opt in
-- `claims` — only included when `OpaAuthorizationOptions.IncludeClaimsInHttpRequest = true`
+- `claims` — only included when `OpaAuthorizationOptions.IncludeClaimsInHttpRequest = true`. Each claim has `type` and
+  `value`. `value` is a string, unless the claim contains a valid JSON array, such as `["admin", "user"]`. Then it's an
+  array
 
 [!code-csharp[](~/snippets/AspNetCore.cs#AspNetPolicyInput)]
 

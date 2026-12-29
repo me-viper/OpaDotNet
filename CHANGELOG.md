@@ -102,6 +102,8 @@
 * Fix concurrent policy compilations after a cancelled one
 * Fix evaluator creation failing during policy hot reload
 * Fix application failing to start if `AddAuthentication` is not called
+* Fix requests denied if `IncludeClaimsInHttpRequest` is set and a claim value starts with `[` but is not a JSON array.
+  Such values are passed to the policy as strings
 * Add XML documentation to the package
 
 ### OpaDotNet.Compilation.Abstractions v3.0.0

@@ -345,8 +345,10 @@ public class AspNetCoreTests(ITestOutputHelper output) : IAsyncLifetime
         Assert.Equal(expected, transaction.Response.StatusCode);
     }
 
-    [Fact]
-    public async Task Claims()
+    [Theory]
+    [InlineData("John")]
+    [InlineData("[admin] John")]
+    public async Task Claims(string name)
     {
         using var host = await CreateServer(
             output,
@@ -358,6 +360,7 @@ public class AspNetCoreTests(ITestOutputHelper output) : IAsyncLifetime
                 var claims = new List<Claim>
                 {
                     new("claimX", "valueY"),
+                    new("name", name),
                 };
 
                 var identity = new ClaimsIdentity(claims);
