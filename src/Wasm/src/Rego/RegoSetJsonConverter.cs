@@ -25,58 +25,23 @@ internal class RegoSetJsonConverterFactory : JsonConverterFactory
     }
 }
 
+/// <summary>
+/// Writes sets as Rego text, so the result can be parsed only by <c>opa_value_parse</c>.
+/// </summary>
 internal class RegoSetJsonConverter<T> : JsonConverter<RegoSet<T>>
 {
-    public override RegoSet<T>? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
-    {
-        // Set is either [{"__rego_set":[...]}] or the inner {"__rego_set":[...]} object.
-        if (reader.TokenType is not (JsonTokenType.StartArray or JsonTokenType.StartObject))
-            return null;
-
-        RegoSet<T>? result = null;
-
-        var startDepth = reader.CurrentDepth;
-        var propertyDepth = reader.TokenType == JsonTokenType.StartArray ? startDepth + 2 : startDepth + 1;
-
-        // Reader must be left on the token that closes this value.
-        while (reader.Read() && reader.CurrentDepth > startDepth)
-        {
-            if (reader.TokenType != JsonTokenType.PropertyName || reader.CurrentDepth != propertyDepth)
-                continue;
-
-            var isSet = reader.ValueTextEquals("__rego_set"u8);
-            reader.Read();
-
-            if (isSet && reader.TokenType == JsonTokenType.StartArray)
-            {
-                var ar = JsonSerializer.Deserialize<IEnumerable<T>>(ref reader, options);
-                result = new RegoSet<T>(ar ?? []);
-            }
-            else
-            {
-                // Skip() throws when the JSON is read from a stream.
-                reader.TrySkip();
-            }
-        }
-
-        return result;
-    }
+    public override RegoSet<T> Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+        => throw new NotSupportedException();
 
     public override void Write(Utf8JsonWriter writer, RegoSet<T> value, JsonSerializerOptions options)
     {
-        writer.WriteStartArray();
-        writer.WriteStartObject();
-        writer.WritePropertyName("__rego_set");
-        writer.WriteStartArray();
-
-        foreach (var e in value.Items)
+        if (value.Items.Count == 0)
         {
-            var s = JsonSerializer.Serialize(e, options);
-            writer.WriteRawValue(s);
+            writer.WriteRawValue("set()", true);
+            return;
         }
 
-        writer.WriteEndArray();
-        writer.WriteEndObject();
-        writer.WriteEndArray();
+        var items = value.Items.Select(p => JsonSerializer.Serialize(p, options));
+        writer.WriteRawValue($"{{{string.Join(',', items)}}}", true);
     }
 }

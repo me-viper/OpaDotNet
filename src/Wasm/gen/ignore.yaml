@@ -39,10 +39,6 @@
   regex:
   - jsonbuiltins/yaml is_valid unreachable content
 
-- reason: 'TODO: Fix!!!'
-  regex:
-  - jsonpatch/set
-
 - reason: 'TODO: BigInt built-ins dont look right'
   regex:
   - numbersrangestep/big int step

@@ -12,116 +12,44 @@ namespace OpaDotNet.Wasm;
 
 public partial class DefaultOpaImportsAbi
 {
-    private record CidrOrIp(IPNetwork2 Net, JsonNode Key)
+    private record CidrOrIp(IPNetwork2 Net, RegoValue Key)
     {
-        private static CidrOrIp Parse(JsonNode? node, JsonSerializerOptions options, bool allowIp, object? key = null)
+        private static CidrOrIp Parse(RegoValue value, bool allowIp, RegoValue key)
         {
-            static JsonNode MakeKey(object key)
-            {
-                if (key is JsonNode jn)
-                    return jn;
+            var net = value is { Kind: RegoValueKind.Array, Items: [var first, ..] } ? first : value;
 
-                return JsonValue.Create(key)!;
-            }
+            if (net.Kind != RegoValueKind.String)
+                throw new FormatException($"Format {value} is not supported");
 
-            if (node is JsonValue jv)
-            {
-                var k = key == null ? jv : MakeKey(key);
-                return new(ParseNetwork(jv.GetValue<string>(), allowIp), k);
-            }
-
-            if (node is JsonArray ja)
-            {
-                string net;
-
-                if (!ja.IsRegoSet())
-                {
-                    if (!ja.TryGetTuple<string>(out var set))
-                        throw new FormatException($"Format {node} is not supported");
-
-                    net = set.Item1;
-                }
-                else
-                {
-                    if (!ja.TryGetRegoSet<JsonNode>(out var set, options))
-                        throw new FormatException($"Format {node} is not supported");
-
-                    net = set.Items.First().ToString();
-                }
-
-                var k = key == null ? ja : MakeKey(key);
-                return new(ParseNetwork(net, allowIp), k);
-            }
-
-            throw new FormatException($"Format {node} is not supported");
+            return new(ParseNetwork(net.Text, allowIp), key);
         }
 
-        public static List<CidrOrIp> ParseAll(JsonNode node, JsonSerializerOptions options, bool allowIp)
+        public static CidrOrIp[] ParseAll(RegoValue value, bool allowIp) => value.Kind switch
         {
-            var result = new List<CidrOrIp>();
-
-            if (node is JsonArray ja)
-            {
-                if (ja.IsRegoSet())
-                {
-                    if (!ja.TryGetRegoSet<JsonNode>(out var set, options))
-                        throw new FormatException($"Format {node} is not supported");
-
-                    foreach (var s in set.Items)
-                        result.Add(Parse(s, options, allowIp, s));
-
-                    return result;
-                }
-
-                for (var i = 0; i < ja.Count; i++)
-                    result.Add(Parse(ja[i], options, allowIp, i));
-
-                return result;
-            }
-
-            if (node is JsonValue jv)
-            {
-                result.Add(Parse(jv, options, allowIp));
-                return result;
-            }
-
-            if (node is JsonObject jo)
-            {
-                foreach (var (key, n) in jo)
-                    result.Add(Parse(n, options, allowIp, key));
-
-                return result;
-            }
-
-            throw new FormatException($"Format {node} is not supported");
-        }
+            RegoValueKind.String => [Parse(value, allowIp, value)],
+            RegoValueKind.Array => value.Items.Select((p, i) => Parse(p, allowIp, RegoValue.FromNumber(i))).ToArray(),
+            RegoValueKind.Set => value.Members.Select(p => Parse(p, allowIp, p)).ToArray(),
+            RegoValueKind.Object => value.Properties.Select(p => Parse(p.Value, allowIp, p.Key)).ToArray(),
+            _ => throw new FormatException($"Format {value} is not supported"),
+        };
     }
 
-    private static RegoSet<object>? CidrContainsMatches(JsonNode? cidrs, JsonNode? cidrOrIps, JsonSerializerOptions options)
+    private static RegoSet<RegoValue[]> CidrContainsMatches(RegoValue cidrs, RegoValue cidrOrIps)
     {
-        if (cidrs == null || cidrOrIps == null)
-            return null;
+        var x = CidrOrIp.ParseAll(cidrs, false);
+        var y = CidrOrIp.ParseAll(cidrOrIps, true);
+        var results = new List<RegoValue[]>();
 
-        var x = CidrOrIp.ParseAll(cidrs, options, false).ToArray();
-        var y = CidrOrIp.ParseAll(cidrOrIps, options, true).ToArray();
-
-        return CidrContainsMatches(x, y);
-    }
-
-    private static RegoSet<object> CidrContainsMatches(CidrOrIp[] cidrs, CidrOrIp[] cidrOrIps)
-    {
-        var results = new List<JsonNode[]>();
-
-        foreach (var c in cidrs)
+        foreach (var c in x)
         {
-            foreach (var t in cidrOrIps)
+            foreach (var t in y)
             {
                 if (c.Net.Contains(t.Net))
                     results.Add([c.Key, t.Key]);
             }
         }
 
-        return new(results.ToArray());
+        return new(results);
     }
 
     private static RegoSet<string> CidrExpand(string cidr)

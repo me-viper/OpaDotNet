@@ -6,37 +6,6 @@ namespace OpaDotNet.Wasm.Rego;
 
 internal static class RegoValueHelper
 {
-    public static bool TryGetTuple<T>(this JsonArray ar, [MaybeNullWhen(false)] out Tuple<T> tuple)
-    {
-        ArgumentNullException.ThrowIfNull(ar);
-
-        tuple = null;
-
-        if (ar.Count < 1)
-            return false;
-
-        if (ar[0] is not JsonValue)
-            return false;
-
-        var val = ar[0]!.GetValue<T>();
-        tuple = Tuple.Create(val);
-
-        return true;
-    }
-
-    public static bool TryGetRegoSet<T>(
-        this JsonNode? node,
-        [MaybeNullWhen(false)] out RegoSet<T> set,
-        JsonSerializerOptions? options = null)
-    {
-        set = null;
-
-        if (node is not JsonArray ja)
-            return false;
-
-        return ja.TryGetRegoSet(out set, options);
-    }
-
     public static bool TryGetRegoSetArray(
         this JsonArray ar,
         [MaybeNullWhen(false)] out JsonArray set)
@@ -60,69 +29,6 @@ internal static class RegoValueHelper
         return true;
     }
 
-    public static bool TryGetRegoSet(
-        this JsonArray ar,
-        [MaybeNullWhen(false)] out RegoSet<JsonNode> set,
-        JsonSerializerOptions? options = null)
-    {
-        ArgumentNullException.ThrowIfNull(ar);
-
-        set = null;
-
-        if (!ar.IsRegoSet())
-            return false;
-
-        set = new RegoSet<JsonNode>(ar[0]!["__rego_set"]!.AsArray()!);
-
-        return true;
-    }
-
-    public static bool TryGetRegoSet<T>(
-        this JsonArray ar,
-        [MaybeNullWhen(false)] out RegoSet<T> set,
-        JsonSerializerOptions? options = null)
-    {
-        ArgumentNullException.ThrowIfNull(ar);
-
-        set = null;
-
-        if (!ar.IsRegoSet())
-            return false;
-
-        set = ar[0]!.Deserialize<RegoSet<T>>(options);
-
-        return set != null;
-    }
-
-    public static bool ContainsRegoSet(this JsonNode? node)
-    {
-        if (node == null)
-            return false;
-
-        if (node.IsRegoSet())
-            return true;
-
-        switch (node)
-        {
-            case JsonObject jo:
-            {
-                if (jo.Any(p => p.Value.ContainsRegoSet()))
-                    return true;
-
-                break;
-            }
-            case JsonArray ja:
-            {
-                if (ja.Any(p => p.ContainsRegoSet()))
-                    return true;
-
-                break;
-            }
-        }
-
-        return false;
-    }
-
     public static bool IsRegoSet(this JsonNode? node) => node is JsonArray ar && ar.IsRegoSet();
 
     public static bool IsRegoSet(this JsonArray? ar)
@@ -142,8 +48,6 @@ internal static class RegoValueHelper
         """[{"__rego_set":[""",
         "]}]"
         );
-
-    public static string JsonToRegoValue(string s) => ConvertOpaJson(s, "set()", "{", "}");
 
     /// <summary>
     /// Converts object key which is not a string the way OPA does for JSON: key is JSON text and sets are arrays.

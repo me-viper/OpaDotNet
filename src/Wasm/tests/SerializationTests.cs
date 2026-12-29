@@ -1,3 +1,5 @@
+using System.Text.Json.Nodes;
+
 using OpaDotNet.InternalTesting;
 using OpaDotNet.Wasm.Rego;
 using OpaDotNet.Wasm.Tests.Common;
@@ -107,8 +109,8 @@ public class SerializationTests : OpaTestBase, IAsyncLifetime
         {
             if (string.Equals(context.FunctionName, "custom.setOrArray", StringComparison.Ordinal))
             {
-                if (arg1.Raw.TryGetRegoSet<string>(out var set, context.JsonSerializerOptions))
-                    return set;
+                if (arg1.Raw is JsonArray array && array.TryGetRegoSetArray(out var set))
+                    return new RegoSet<JsonNode?>(set);
 
                 return arg1.Raw;
             }

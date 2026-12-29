@@ -3,6 +3,8 @@ using System.Globalization;
 using System.Reflection;
 using System.Text.Json.Nodes;
 
+using OpaDotNet.Wasm.Rego;
+
 namespace OpaDotNet.Wasm;
 
 /// <summary>
@@ -17,6 +19,9 @@ public class BuiltinArg
 
     private readonly Lazy<JsonNode?> _rawJson;
 
+    private readonly Lazy<RegoValue> _value;
+
+    // Rego text of the argument.
     private readonly Lazy<string> _rawString;
 
     private readonly Lazy<string> _rawJsonString;
@@ -28,27 +33,27 @@ public class BuiltinArg
         _rawString = new(() => getArg(RegoValueFormat.Value));
         _rawJsonString = new(() => getArg(RegoValueFormat.Json));
 
-        JsonNode? GetArg(RegoValueFormat p)
-        {
-            var json = p == RegoValueFormat.Value ? _rawString.Value : _rawJsonString.Value;
-            return JsonNode.Parse(json);
-        }
-
         _jsonOptions = jsonOptions;
 
-        _raw = new(() => GetArg(RegoValueFormat.Value));
-        _rawJson = new(() => GetArg(RegoValueFormat.Json));
+        _raw = new(() => JsonNode.Parse(RegoValueHelper.JsonFromRegoValue(_rawString.Value)));
+        _rawJson = new(() => JsonNode.Parse(_rawJsonString.Value));
+        _value = new(() => RegoValue.Parse(_rawString.Value));
     }
 
     /// <summary>
     /// JSON with REGO sets specific patches.
     /// </summary>
+    /// <remarks>
+    /// Sets are represented as <c>[{"__rego_set":[...]}]</c>. It's not converted back to a set if returned from a built-in.
+    /// </remarks>
     public JsonNode? Raw => _raw.Value;
 
     /// <summary>
     /// Raw JSON with REGO sets serialized as arrays.
     /// </summary>
     public JsonNode? RawJson => _rawJson.Value;
+
+    internal RegoValue Value => _value.Value;
 
     internal string RawJsonString => _rawJsonString.Value;
 

@@ -1,6 +1,5 @@
 using OpaDotNet.Wasm.Features;
 using OpaDotNet.Wasm.Internal.V10;
-using OpaDotNet.Wasm.Rego;
 
 using Wasmtime;
 
@@ -250,8 +249,7 @@ internal sealed class OpaWasmEvaluator : IOpaEvaluator
 
     private string ReadValueString(nint ptr)
     {
-        var s = _abi.ReadValueString(ptr);
-        return RegoValueHelper.JsonFromRegoValue(s);
+        return _abi.ReadValueString(ptr);
     }
 
     private T ReadJson<T>(nint ptr)

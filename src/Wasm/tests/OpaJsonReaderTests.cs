@@ -184,50 +184,6 @@ public class OpaJsonReaderTests
     }
 
     [Fact]
-    public void ReadEmptySetShim()
-    {
-        var reader = new OpaJsonReader("""[{"__rego_set":[]}]""");
-
-        AssertJsonReader.Read(
-            reader,
-            AssertJsonReader.Token(OpaJsonTokenType.EmptySet)
-            );
-    }
-
-    [Fact]
-    public void ReadSetShim()
-    {
-        var reader = new OpaJsonReader("""[{"__rego_set":["a", 2]}]""");
-
-        AssertJsonReader.Read(
-            reader,
-            AssertJsonReader.Token(OpaJsonTokenType.SetStart),
-            AssertJsonReader.String("a"),
-            AssertJsonReader.Value("2"),
-            AssertJsonReader.Token(OpaJsonTokenType.SetEnd)
-            );
-    }
-
-    [Fact]
-    public void ReadSetShim2()
-    {
-        var reader = new OpaJsonReader("""[{"__rego_set":[{"a": 2, "c": "test"}, "b"]}]""");
-
-        AssertJsonReader.Read(
-            reader,
-            AssertJsonReader.Token(OpaJsonTokenType.SetStart),
-            AssertJsonReader.Token(OpaJsonTokenType.ObjectStart),
-            AssertJsonReader.Property("a"),
-            AssertJsonReader.Value("2"),
-            AssertJsonReader.Property("c"),
-            AssertJsonReader.String("test"),
-            AssertJsonReader.Token(OpaJsonTokenType.ObjectEnd),
-            AssertJsonReader.String("b"),
-            AssertJsonReader.Token(OpaJsonTokenType.SetEnd)
-            );
-    }
-
-    [Fact]
     public void ReadArrayOfObjects()
     {
         var reader = new OpaJsonReader("""[{"a":["a", 2]}]""");

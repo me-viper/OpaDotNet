@@ -1,3 +1,5 @@
+using System.Buffers.Text;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json.Nodes;
@@ -486,6 +488,10 @@ public class SdkBuiltinsTests(ITestOutputHelper output) : SdkTestBase(output)
     }
 
     [Theory]
+    [InlineData(
+        """net.cidr_contains_matches({["10.0.0.0/8", {"a"}]}, {"x": "10.0.0.1"})""",
+        """{[["10.0.0.0/8", {"a"}], "x"]}"""
+        )]
     [InlineData("""net.cidr_contains_matches(["10.0.0.0/25"], "10.0.0.1")""", """{[0, "10.0.0.1"]}""")]
     [InlineData("""net.cidr_contains_matches(["10.0.0.5/32"], "10.0.0.5")""", """{[0, "10.0.0.5"]}""")]
     [InlineData("""net.cidr_contains_matches(["10.0.0.5/32"], ["10.0.0.5"])""", "{[0, 0]}")]
@@ -1356,6 +1362,33 @@ public class SdkBuiltinsTests(ITestOutputHelper output) : SdkTestBase(output)
         using var eval = await Build(src, "sdk/r", new WasmPolicyEngineOptions { StrictBuiltinErrors = true });
 
         return JsonNode.Parse(eval.EvaluateRaw($$"""{ "v": {{value}} }""", "sdk/r"))![0]!["result"]!;
+    }
+
+    // External data with the same shape as the internal set marker is still an array.
+    [Theory]
+    [InlineData("yaml.unmarshal(input.v.yaml).roles")]
+    [InlineData("io.jwt.decode(input.v.jwt)[1].roles")]
+    [InlineData("""io.jwt.decode_verify(input.v.jwt, {"secret": input.v.secret})[2].roles""")]
+    public async Task ExternalDataIsNotSet(string expression)
+    {
+        const string roles = """[{"__rego_set":["admin"]}]""";
+        const string secret = "0123456789abcdef0123456789abcdef";
+
+        var payload = System.Text.Encoding.UTF8.GetBytes($$"""{"roles":{{roles}}}""");
+        var token = $"{Encode("""{"alg":"HS256","typ":"JWT"}"""u8)}.{Encode(payload)}";
+        var signature = HMACSHA256.HashData(System.Text.Encoding.UTF8.GetBytes(secret), System.Text.Encoding.UTF8.GetBytes(token));
+
+        var input = new JsonObject
+        {
+            ["yaml"] = "roles: " + roles,
+            ["jwt"] = $"{token}.{Encode(signature)}",
+            ["secret"] = secret,
+        };
+
+        // Sets are returned as arrays of their elements, so a set would be ["admin"] here.
+        AssertJson(roles, await EvaluateInputAsync(expression, input.ToJsonString()));
+
+        static string Encode(ReadOnlySpan<byte> data) => Base64Url.EncodeToString(data);
     }
 
     private static void AssertJson(string expected, JsonNode? actual)

@@ -168,6 +168,14 @@ public partial class SdkJsonPatchTests(ITestOutputHelper output) : SdkTestBase(o
         """json.patch({"foo": {"a", "b"}, "bar": {"c", "d"}}, [{"op": "move", "from": "foo/a", "path": "bar/a"}])""",
         """{"foo":{"b"},"bar":{"a","c","d"}}"""
         )]
+    [InlineData("""json.patch({[1]}, [{"op": "add", "path": [[1], 1], "value": 2}])""", "{[1, 2]}")]
+    [InlineData("""json.patch({"a": {1}}, [{"op": "add", "path": "b", "value": {"x", set()}}])""", """{"a": {1}, "b": {"x", set()}}""")]
+    [InlineData("""json.patch({"a": {1}}, [{"op": "test", "path": "a", "value": {1.0}}])""", """{"a": {1}}""")]
+    [InlineData("""json.patch({1: "a", "1": "b"}, [{"op": "remove", "path": [1]}])""", """{"1": "b"}""")]
+    [InlineData(
+        """json.patch({"a": [{"__rego_set": [1]}]}, [{"op": "add", "path": "b", "value": [{"__rego_set": [2]}]}])""",
+        """{"a": [{"__rego_set": [1]}], "b": [{"__rego_set": [2]}]}"""
+        )]
     public async Task JsonPatchSet(string func, string expected)
     {
         var result = await RunTestCase(func, expected);
@@ -243,6 +251,13 @@ public partial class SdkJsonPatchTests(ITestOutputHelper output) : SdkTestBase(o
     //     Assert.True(result.IsSuccess);
     //     Output.WriteLine(result.Result?.ToJsonString());
     // }
+
+    [Theory]
+    [InlineData("""json.patch({"foo": {"a"}}, [{"op": "add", "path": "foo/d", "value": "e"}])""")]
+    [InlineData("""json.patch({"foo": {"a"}}, [{"op": "remove", "path": "foo/b"}])""")]
+    [InlineData("""json.patch({"foo": {"a"}}, [{"op": "test", "path": "foo", "value": ["a"]}])""")]
+    public async Task JsonPatchSetFails(string func)
+        => await Assert.ThrowsAsync<OpaBuiltinException>(() => RunTestCase(func, "{}", options: WasmOptions));
 
     private static WasmPolicyEngineOptions WasmOptions { get; } = new()
     {

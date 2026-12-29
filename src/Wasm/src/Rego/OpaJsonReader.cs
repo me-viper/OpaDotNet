@@ -84,28 +84,6 @@ internal ref struct OpaJsonReader
 
         if (Token.TokenType == OpaJsonTokenType.ArrayStart)
         {
-            // Special case when set is represented by the: [{"__rego_set":[1, 2, ...]}] array.
-            if (_enumerator.IsSetMarker(out var isEmpty))
-            {
-                // We are here: -->[<--{"__rego_set":[1, 2, ...]}]
-                // We want to be here: [{"__rego_set":-->[<--1, 2, ...]}]
-                SkipUntilOrFail(OpaJsonTokenType.ArrayStart);
-
-                if (isEmpty)
-                {
-                    SkipUntilOrFail(OpaJsonTokenType.ArrayEnd);
-                    SkipUntilOrFail(OpaJsonTokenType.ArrayEnd);
-                    Token = new(OpaJsonTokenType.EmptySet);
-
-                    return true;
-                }
-
-                EnterObject(ObjectType.Set);
-                Token = new(OpaJsonTokenType.SetStart);
-
-                return true;
-            }
-
             EnterObject(ObjectType.Array);
             return true;
         }
@@ -128,16 +106,8 @@ internal ref struct OpaJsonReader
 
         if (Token.TokenType == OpaJsonTokenType.ArrayEnd)
         {
-            var o = LeaveObject();
-
-            if (o == ObjectType.Set)
-            {
-                Token = new(OpaJsonTokenType.SetEnd, Token.Buf);
-
-                // We are here: [{"__rego_set":[1, 2, ...-->]<--}]
-                // We want to be here: [{"__rego_set":[1, 2, ...]}-->]<--
-                SkipUntilOrFail(OpaJsonTokenType.ArrayEnd);
-            }
+            if (LeaveObject() != ObjectType.Array)
+                throw new InvalidOperationException($"Unexpected {Token.TokenType}");
 
             return true;
         }
@@ -153,17 +123,6 @@ internal ref struct OpaJsonReader
         }
 
         return true;
-    }
-
-    private void SkipUntilOrFail(OpaJsonTokenType token)
-    {
-        while (_enumerator.MoveNext())
-        {
-            if (_enumerator.Current.TokenType == token)
-                return;
-        }
-
-        throw new InvalidOperationException("Unexpected end of json");
     }
 
     private void MoveNextOrFail()
@@ -274,7 +233,7 @@ internal ref struct OpaJsonReader
     }
 
     [DebuggerDisplay("{DebuggerDisplay,nq}")]
-    private ref struct OpaTokenEnumerator
+    internal ref struct OpaTokenEnumerator
     {
         private readonly ReadOnlySpan<char> _source;
 
@@ -393,52 +352,6 @@ internal ref struct OpaJsonReader
                 if (depth <= 0)
                     return;
             }
-        }
-
-        /// <summary>
-        /// Checks if the current '[' starts exactly the [{"__rego_set":[...]}] array. Anything else is ordinary data, which
-        /// can have "__rego_set" key as well.
-        /// </summary>
-        public readonly bool IsSetMarker(out bool isEmpty)
-        {
-            isEmpty = false;
-            var json = _json;
-
-            if (ReadToken(ref json).TokenType != OpaJsonTokenType.ObjectStart)
-                return false;
-
-            if (ReadToken(ref json) is not { TokenType: OpaJsonTokenType.String, Buf: "__rego_set" })
-                return false;
-
-            if (ReadToken(ref json).TokenType != OpaJsonTokenType.Colon)
-                return false;
-
-            if (ReadToken(ref json).TokenType != OpaJsonTokenType.ArrayStart)
-                return false;
-
-            isEmpty = true;
-
-            for (var depth = 1; depth > 0;)
-            {
-                switch (ReadToken(ref json).TokenType)
-                {
-                    case OpaJsonTokenType.Eof:
-                        return false;
-                    case OpaJsonTokenType.ArrayStart or OpaJsonTokenType.ObjectStart:
-                        depth++;
-                        isEmpty = false;
-                        break;
-                    case OpaJsonTokenType.ArrayEnd or OpaJsonTokenType.ObjectEnd:
-                        depth--;
-                        break;
-                    default:
-                        isEmpty = false;
-                        break;
-                }
-            }
-
-            return ReadToken(ref json).TokenType == OpaJsonTokenType.ObjectEnd
-                && ReadToken(ref json).TokenType == OpaJsonTokenType.ArrayEnd;
         }
 
         // Reads the next token and removes it from the json together with the leading whitespace.

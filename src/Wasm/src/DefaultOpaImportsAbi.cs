@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 
 using OpaDotNet.Wasm.GoCompat;
 using OpaDotNet.Wasm.Internal;
+using OpaDotNet.Wasm.Rego;
 
 // ReSharper disable HeapView.BoxingAllocation
 
@@ -224,7 +225,7 @@ public partial class DefaultOpaImportsAbi : IOpaImportsAbi
                     X509ParseAndVerifyCertificatesWithOptions(arg1.As<string>(), arg2.RawJson),
                 "crypto.x509.parse_keypair" => X509ParseKeypair(arg1.As<string>(), arg2.As<string>()),
                 "regex.split" => RegexSplit(arg1.As<string>(), arg2.As<string>()),
-                "net.cidr_contains_matches" => CidrContainsMatches(arg1.Raw, arg2.Raw, context.JsonSerializerOptions),
+                "net.cidr_contains_matches" => CidrContainsMatches(arg1.Value, arg2.Value),
                 "io.jwt.decode_verify" => JwtDecodeVerify(arg1.As<string>(), arg2.As<JwtConstraints>()),
                 "io.jwt.verify_hs256" => JwtVerifyHs(arg1.As<string>(), arg2.As<string>(), "HS256"),
                 "io.jwt.verify_hs384" => JwtVerifyHs(arg1.As<string>(), arg2.As<string>(), "HS384"),
@@ -241,7 +242,7 @@ public partial class DefaultOpaImportsAbi : IOpaImportsAbi
                 "graph.reachable_paths" => GraphReachablePaths(arg1.RawJson, arg2.RawJson),
                 "object.subset" => ObjectSubset(arg1.Raw, arg2.Raw),
                 "semver.compare" => SemverCompare(arg1.As<string>(), arg2.As<string>()),
-                "json.patch" => JsonPatch(arg1.Raw, arg2.RawJson),
+                "json.patch" => RegoPatch.Apply(arg1.Value, arg2.Value),
                 "json.match_schema" => JsonMatchSchema(arg1.RawJson, arg2.RawJson, context.JsonSerializerOptions),
                 "json.marshal_with_options" => MarshalWithOptions(arg1.RawJsonString, arg2.As<JsonMarshalOptions>()),
                 _ => throw new NotImplementedException(context.FunctionName),

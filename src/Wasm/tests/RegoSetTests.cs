@@ -1,4 +1,3 @@
-using System.Text;
 using System.Text.Json.Nodes;
 
 using OpaDotNet.Wasm.Rego;
@@ -69,14 +68,6 @@ public class RegoSetTests
 
     [Theory]
     [MemberData(nameof(RegoValueTestCases))]
-    public void ToRegoValue(string input, string expected)
-    {
-        var result = RegoValueHelper.JsonToRegoValue(input);
-        Assert.Equal(expected, result);
-    }
-
-    [Theory]
-    [MemberData(nameof(RegoValueTestCases))]
     public void FromRegoValue(string expected, string input)
     {
         var result = RegoValueHelper.JsonFromRegoValue(input);
@@ -96,7 +87,7 @@ public class RegoSetTests
         Assert.NotNull(JsonNode.Parse(result));
     }
 
-    // Only the exact [{"__rego_set":[...]}] shape is a set, anything else is data which happens to have the same key.
+    // Only the exact [{"__rego_set":[...]}] shape marks a set, anything else is data which happens to have the same key.
     [Theory]
     [InlineData("""[{"__rego_set":1}]""")]
     [InlineData("""[[{"__rego_set":1}],[2]]""")]
@@ -108,7 +99,6 @@ public class RegoSetTests
     [InlineData("""{"__rego_set":[1]}""")]
     public void NotSetMarker(string input)
     {
-        Assert.Equal(input, RegoValueHelper.JsonToRegoValue(input));
         Assert.Equal(input, RegoValueHelper.JsonFromRegoValue(input));
         Assert.False(JsonNode.Parse(input).IsRegoSet());
     }
@@ -125,12 +115,8 @@ public class RegoSetTests
     [InlineData("""{"name" : 1}""", """{"name":1}""")]
     [InlineData(" 1 ", "1")]
     [InlineData("[1]\r\n", "[1]")]
-    [InlineData("""[ { "__rego_set" : [ 1, [ 2 ] ] } ]""", "{1,[2]}")]
-    [InlineData("""[{"__rego_set": []}]""", "set()")]
-    [InlineData("""[ { "__rego_set" : [ ] } ]""", "set()")]
-    [InlineData("""[{"__rego_set":[[ { "__rego_set" : [ ] } ]]}]""", "{set()}")]
-    public void ToRegoValueWhitespace(string input, string expected)
-        => Assert.Equal(expected, RegoValueHelper.JsonToRegoValue(input));
+    public void FromRegoValueWhitespace(string input, string expected)
+        => Assert.Equal(expected, RegoValueHelper.JsonFromRegoValue(input));
 
     // Same keys as in JSON returned by OPA.
     [Theory]
@@ -173,9 +159,9 @@ public class RegoSetTests
     public void MaxDepth()
     {
         var max = Nested(OpaJsonReader.MaxDepth);
-        Assert.Equal(max, RegoValueHelper.JsonToRegoValue(max));
+        Assert.Equal(max, RegoValueHelper.JsonFromRegoValue(max));
 
-        var ex = Assert.Throws<InvalidOperationException>(() => RegoValueHelper.JsonToRegoValue(Nested(OpaJsonReader.MaxDepth + 1))
+        var ex = Assert.Throws<InvalidOperationException>(() => RegoValueHelper.JsonFromRegoValue(Nested(OpaJsonReader.MaxDepth + 1))
             );
 
         Assert.Contains("Maximum depth", ex.Message, StringComparison.Ordinal);
@@ -194,7 +180,7 @@ public class RegoSetTests
         };
 
         var s = JsonSerializer.Serialize(new RegoSet<object>(o), opts);
-        Assert.Equal("""[{"__rego_set":["1","2",[{"__rego_set":[3,4]}]]}]""", s);
+        Assert.Equal("""{"1","2",{3,4}}""", s);
     }
 
     [Fact]
@@ -208,124 +194,17 @@ public class RegoSetTests
         };
 
         var s = JsonSerializer.Serialize(o, opts);
-        Assert.Equal("""[{"__rego_set":["1","2"]}]""", s);
+        Assert.Equal("""{"1","2"}""", s);
     }
 
     [Fact]
-    public void Deserialize()
-    {
-        var s = "{\"1\",\"2\",{3,4}}";
-
-        var opts = new JsonSerializerOptions
-        {
-            Converters = { RegoSetJsonConverterFactory.Instance },
-        };
-
-        var result = JsonSerializer.Deserialize<RegoSet<JsonNode>>(RegoValueHelper.JsonFromRegoValue(s), opts);
-
-        Assert.NotNull(result);
-        Assert.Collection(
-            result.Items,
-            p => Assert.Equal("1", p.AsValue().GetValue<string>()),
-            p => Assert.Equal("2", p.AsValue().GetValue<string>()),
-            p =>
-            {
-                Assert.True(p.IsRegoSet());
-
-                p.TryGetRegoSet<int>(out var set, opts);
-
-                Assert.NotNull(set);
-                Assert.Collection(
-                    set.Items,
-                    pp => Assert.Equal(3, pp),
-                    pp => Assert.Equal(4, pp)
-                    );
-            }
-            );
-    }
-
-    [Fact]
-    public void DeserializeNestedSets()
+    public void SerializeEmptySet()
     {
         var opts = new JsonSerializerOptions
         {
             Converters = { RegoSetJsonConverterFactory.Instance },
         };
 
-        var json = RegoValueHelper.JsonFromRegoValue("{{1, 2}, set(), {3}}");
-        var result = JsonSerializer.Deserialize<RegoSet<RegoSet<int>>>(json, opts);
-
-        Assert.NotNull(result);
-        Assert.Collection(
-            result.Items,
-            p => Assert.Equal([1, 2], p.Items),
-            p => Assert.Empty(p.Items),
-            p => Assert.Equal([3], p.Items)
-            );
-    }
-
-    [Fact]
-    public async Task DeserializeSetsInObject()
-    {
-        var opts = new JsonSerializerOptions
-        {
-            Converters = { RegoSetJsonConverterFactory.Instance },
-            DefaultBufferSize = 1,
-        };
-
-        var json = """{"a":[{"__rego_set":[1,2]}],"b":{"x":{"y":[0]},"__rego_set":[3]},"c":[4],"d":[{"__rego_set":[5]}]}""";
-
-        using var stream = new MemoryStream(Encoding.UTF8.GetBytes(json));
-        var streamResult = await JsonSerializer.DeserializeAsync<Dictionary<string, RegoSet<int>?>>(
-            stream,
-            opts,
-            TestContext.Current.CancellationToken
-            );
-
-        AssertSets(JsonSerializer.Deserialize<Dictionary<string, RegoSet<int>?>>(json, opts));
-        AssertSets(streamResult);
-
-        static void AssertSets(Dictionary<string, RegoSet<int>?>? result)
-        {
-            Assert.NotNull(result);
-            Assert.Equal([1, 2], result["a"]!.Items);
-            Assert.Equal([3], result["b"]!.Items);
-            Assert.Null(result["c"]);
-            Assert.Equal([5], result["d"]!.Items);
-        }
-    }
-
-    [Fact]
-    public void DeserializeAsJsonNodes()
-    {
-        var s = "{1, 2, 3}";
-        var json = RegoValueHelper.JsonFromRegoValue(s);
-        var jsonArray = JsonNode.Parse(json)?.AsArray();
-
-        Assert.NotNull(jsonArray);
-
-        var result = jsonArray.TryGetRegoSet(out var set);
-
-        Assert.True(result);
-        Assert.NotNull(set);
-
-        Assert.Collection(
-            set.Items,
-            p => Assert.Equal(1, p.GetValue<int>()),
-            p => Assert.Equal(2, p.GetValue<int>()),
-            p => Assert.Equal(3, p.GetValue<int>())
-            );
-    }
-
-    [Theory]
-    [InlineData("[1, 2]", false)]
-    [InlineData("""{"a":1,"b":2}""", false)]
-    [InlineData("""[{"__rego_set":[3,4]}]""", true)]
-    [InlineData("""[[{"__rego_set":[3,4]}]]""", true)]
-    [InlineData("""{"s":[{"__rego_set":[3,4]}]}""", true)]
-    public void ContainsRegoSet(string json, bool expected)
-    {
-        var node = JsonNode.Parse(json);
-        Assert.Equal(expected, node.ContainsRegoSet());
+        Assert.Equal("""{"a":set()}""", JsonSerializer.Serialize(new { a = new RegoSet<int>([]) }, opts));
     }
 }

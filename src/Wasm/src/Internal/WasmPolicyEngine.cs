@@ -1,7 +1,6 @@
 using System.Text;
 
 using OpaDotNet.Wasm.Internal.V10;
-using OpaDotNet.Wasm.Rego;
 
 using Wasmtime;
 
@@ -203,9 +202,8 @@ internal abstract class WasmPolicyEngine<TAbi> : IWasmPolicyEngine
         if (data.GetType().IsAssignableTo(typeof(ValidNull)))
             return WriteValueString("null");
 
-        var s = JsonSerializer.Serialize(data, JsonOptions);
-        s = RegoValueHelper.JsonToRegoValue(s);
-        return WriteValueString(s);
+        // JSON is a valid Rego text. Sets can come only from RegoSet and RegoValue, which are written as Rego text.
+        return WriteValueString(JsonSerializer.Serialize(data, JsonOptions));
     }
 
     private nint WriteNullValue()

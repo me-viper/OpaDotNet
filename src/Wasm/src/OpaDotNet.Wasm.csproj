@@ -19,7 +19,6 @@
       <Aliases>Ipn</Aliases>
     </PackageReference>
 
-    <PackageReference Include="JsonPatch.Net" Version="5.1.1" />
     <PackageReference Include="JsonSchema.Net" Version="9.7.3" />
     <PackageReference Include="Microsoft.Extensions.Primitives" Version="10.0.16" />
     <PackageReference Include="Semver" Version="3.0.0" />
