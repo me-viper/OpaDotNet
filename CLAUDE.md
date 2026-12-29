@@ -73,7 +73,7 @@ dotnet build -c Release
 ```
 
 The `Compilation.Interop` native library is **not** produced by `dotnet build` — it must be built first via
-`./src/Compilation/Interop/build.ps1` (what `build.ps1` at the repo root does). Building it requires Go 1.20+, and on
+`./src/Compilation/Interop/build.ps1` (what `build.ps1` at the repo root does). Building it requires Go 1.26+, and on
 Windows requires WSL 2 (the Linux `.so` is cross-compiled via `gcc-mingw-w64` under WSL); see
 `src/Compilation/README.md` for the full prerequisite list. If you're not touching `Compilation.Interop` or its
 native bindings, you generally don't need to rebuild it — CI restores a prebuilt artifact.
